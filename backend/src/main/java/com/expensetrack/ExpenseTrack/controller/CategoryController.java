@@ -25,8 +25,7 @@ public class CategoryController {
     public ResponseEntity<ApiResponse<List<CategoryResponse>>> getCategories(
             @RequestHeader("X-User-Id") Long userId) {
 
-        List<CategoryResponse> categories =
-                categoryService.getCategories(userId);
+        List<CategoryResponse> categories = categoryService.getCategories(userId);
 
         return ResponseEntity.ok(
                 ApiResponse.<List<CategoryResponse>>builder()
