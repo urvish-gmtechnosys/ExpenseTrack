@@ -47,6 +47,7 @@ public class Expense {
     @Column(name = "updated", nullable = false )
     private LocalDateTime updatedAt;
 
-
+    @Column(nullable = false)
+    private boolean isDeleted = false;
 
 }

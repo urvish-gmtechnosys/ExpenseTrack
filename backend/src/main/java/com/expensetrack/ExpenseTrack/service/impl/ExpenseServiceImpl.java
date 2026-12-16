@@ -24,9 +24,11 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional
 public class ExpenseServiceImpl implements ExpenseService {
 
     private final ExpenseRepository expenseRepository;
@@ -35,7 +37,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 
     private User getUser(Long userId) {
 
-        return userRepository.findById(userId)
+        return userRepository.findByIdAndIsDeletedFalse(userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "User not found with ID: " + userId
@@ -43,11 +45,10 @@ public class ExpenseServiceImpl implements ExpenseService {
                 );
     }
 
-    private Expense getExpenseEntity(
-            Long expenseId, Long userId) {
+    private Expense getExpenseEntity(Long expenseId, Long userId) {
 
-        return expenseRepository.findByIdAndUserId(
-                        expenseId, userId)
+        return expenseRepository
+                .findByIdAndUserIdAndIsDeletedFalse(expenseId, userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Expense not found with ID: " + expenseId
@@ -55,11 +56,10 @@ public class ExpenseServiceImpl implements ExpenseService {
                 );
     }
 
-    private Category getCategory(
-            Long categoryId, Long userId) {
+    private Category getCategory(Long categoryId, Long userId) {
 
-        return categoryRepository.findByIdAndUserId(
-                        categoryId, userId)
+        return categoryRepository
+                .findByIdAndUserIdAndIsDeletedFalse(categoryId, userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Category not found or does not belong to you"
@@ -79,7 +79,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         if (currentExpenseId == null) {
 
             exists = expenseRepository
-                    .existsByTitleIgnoreCaseAndAmountAndExpenseDateAndCategoryIdAndUserId(
+                    .existsByTitleIgnoreCaseAndAmountAndExpenseDateAndCategoryIdAndUserIdAndIsDeletedFalse(
                             title,
                             request.getAmount(),
                             request.getExpenseDate(),
@@ -90,7 +90,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         } else {
 
             exists = expenseRepository
-                    .existsByTitleIgnoreCaseAndAmountAndExpenseDateAndCategoryIdAndUserIdAndIdNot(
+                    .existsByTitleIgnoreCaseAndAmountAndExpenseDateAndCategoryIdAndUserIdAndIdNotAndIsDeletedFalse(
                             title,
                             request.getAmount(),
                             request.getExpenseDate(),
@@ -122,7 +122,16 @@ public class ExpenseServiceImpl implements ExpenseService {
 
         Expense saved = expenseRepository.save(expense);
 
-        return ExpenseMapper.toResponse(saved);
+        ExpenseResponse savedExpense = ExpenseMapper.toResponse(saved);
+
+        log.info(
+                "Expense created | Expense ID: {} | User ID: {}",
+                savedExpense.getId(),
+                userId
+        );
+
+        return savedExpense;
+
     }
 
     @Override
@@ -227,6 +236,12 @@ public class ExpenseServiceImpl implements ExpenseService {
 
         Expense updated = expenseRepository.save(expense);
 
+        log.info(
+                "Expense updated | Expense ID: {} | User ID: {}",
+                expense.getId(),
+                userId
+        );
+
         return ExpenseMapper.toResponse(updated);
     }
 
@@ -235,9 +250,20 @@ public class ExpenseServiceImpl implements ExpenseService {
 
         getUser(userId);
 
-        Expense expense = getExpenseEntity(expenseId, userId);
+        Expense expense = expenseRepository
+                .findByIdAndUserIdAndIsDeletedFalse(expenseId, userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Expense not found"));
 
-        expenseRepository.delete(expense);
+        expense.setDeleted(true);
+
+        expenseRepository.save(expense);
+
+        log.info(
+                "Expense Soft deleted | Expense ID: {} | User ID: {}",
+                expenseId,
+                userId
+        );
     }
 
     @Override

@@ -4,12 +4,14 @@ package com.expensetrack.ExpenseTrack.controller;
 import com.expensetrack.ExpenseTrack.dto.request.*;
 import com.expensetrack.ExpenseTrack.dto.response.*;
 
+import com.expensetrack.ExpenseTrack.entity.User;
 import com.expensetrack.ExpenseTrack.service.impl.AuthServiceImpl;
 import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.*;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -32,4 +34,13 @@ public class AuthController {
 
 
     }
+
+    // Get currently authenticated user
+    @GetMapping("/me")
+    public ResponseEntity<UserResponse> getCurrentUser( Authentication authentication) {
+
+        return authService.getCurrentUser(authentication);
+
+    }
+
 }

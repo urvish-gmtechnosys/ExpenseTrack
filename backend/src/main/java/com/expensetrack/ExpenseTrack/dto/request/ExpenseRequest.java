@@ -36,7 +36,7 @@ public class ExpenseRequest {
     @Size(max = 500, message = "Notes cannot exceed 500 characters")
     private String notes;
 
-    @NotNull(message = "Category ID is required")
-    @Positive(message = "Category ID must be positive")
+    @NotNull(message = "Category is required")
+    @Positive(message = "Select valid category")
     private Long categoryId;
 }

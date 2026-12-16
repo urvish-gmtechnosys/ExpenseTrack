@@ -9,15 +9,22 @@ import java.util.Optional;
 public interface CategoryRepository
         extends JpaRepository<Category, Long> {
 
-    List<Category> findAllByUserId(Long userId);
+    List<Category> findAllByUserIdAndIsDeletedFalse(Long userId);
 
-    Optional<Category> findByIdAndUserId(Long id, Long userId);
+    Optional<Category> findByIdAndUserIdAndIsDeletedFalse(
+            Long id,
+            Long userId
+    );
 
-    boolean existsByNameIgnoreCaseAndUserId(
-            String name, Long userId);
+    boolean existsByNameIgnoreCaseAndUserIdAndIsDeletedFalse(
+            String name,
+            Long userId
+    );
 
-    boolean existsByNameIgnoreCaseAndUserIdAndIdNot(
-            String name, Long userId, Long id);
+    boolean existsByNameIgnoreCaseAndUserIdAndIdNotAndIsDeletedFalse(
+            String name,
+            Long userId,
+            Long id
+    );
 }
-
 

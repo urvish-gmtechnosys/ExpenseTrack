@@ -5,8 +5,9 @@ import com.expensetrack.ExpenseTrack.dto.request.*;
 import com.expensetrack.ExpenseTrack.dto.response.AuthResponse;
 import com.expensetrack.ExpenseTrack.dto.response.UserResponse;
 import com.expensetrack.ExpenseTrack.entity.*;
+import com.expensetrack.ExpenseTrack.enums.Role;
 import com.expensetrack.ExpenseTrack.exception.DuplicateResourceException;
-import com.expensetrack.ExpenseTrack.mapper.UserMapper;
+import com.expensetrack.ExpenseTrack.exception.InvalidCredentialsException;
 import com.expensetrack.ExpenseTrack.repository.UserRepository;
 import com.expensetrack.ExpenseTrack.security.JwtService;
 import com.expensetrack.ExpenseTrack.service.AuthService;
@@ -14,17 +15,24 @@ import com.expensetrack.ExpenseTrack.service.AuthService;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -40,7 +48,7 @@ public class AuthServiceImpl implements AuthService {
 
         String email = request.getEmail().trim().toLowerCase();
 
-        if (userRepository.existsByEmailIgnoreCase(email)) {
+        if (userRepository.existsByEmailIgnoreCaseAndIsDeletedFalse(email)) {
             throw new DuplicateResourceException(
                     "Email is already registered"
             );
@@ -68,30 +76,53 @@ public class AuthServiceImpl implements AuthService {
         return new AuthResponse(token,"Registration Successful");
     }
 
+
     @Override
     public AuthResponse login(LoginRequest request) {
 
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.getEmail(),
-                        request.getPassword()
-                )
-        );
+        try {
+            Authentication authentication =
+                    authenticationManager.authenticate(
+                            new UsernamePasswordAuthenticationToken(
+                                    request.getEmail().trim(),
+                                    request.getPassword()
+                            )
+                    );
 
-        User user = userRepository.findByEmailIgnoreCase(request.getEmail())
-                .orElseThrow(() ->
-                        new ResponseStatusException(
-                                HttpStatus.UNAUTHORIZED, "Invalid credentials"));
+            UserDetails userDetails =
+                    (UserDetails) authentication.getPrincipal();
 
-        UserDetails userDetails =
-                org.springframework.security.core.userdetails.User
-                        .withUsername(user.getEmail())
-                        .password(user.getPassword())
-                        .authorities("ROLE_" + user.getRole().name())
-                        .build();
+            String token = jwtService.generateToken(userDetails);
 
-        String token = jwtService.generateToken(userDetails);
+            log.info("User login successful");
 
-        return new AuthResponse(token, "Login successful");
+            return new AuthResponse(token, "Login successful");
+
+        } catch (AuthenticationException ex) {
+
+            log.warn("Login failed | Invalid credentials");
+
+            throw new InvalidCredentialsException("Invalid credentials");
+        }
     }
+
+    public ResponseEntity<UserResponse> getCurrentUser(Authentication authentication) {
+
+        String email = authentication.getName();
+
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() ->
+                        new InvalidCredentialsException("Invalid credentials"));
+
+        UserResponse response = UserResponse.builder()
+                .id(user.getId())
+                .fullName(user.getFullName())
+                .email(user.getEmail())
+                .role(user.getRole().toString())
+                .createdAt(user.getCreatedAt())
+                .build();
+
+        return ResponseEntity.ok(response);
+    }
+
 }

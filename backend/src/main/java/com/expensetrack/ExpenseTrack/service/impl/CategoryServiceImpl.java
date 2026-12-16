@@ -16,7 +16,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -39,7 +41,7 @@ public class CategoryServiceImpl implements CategoryService {
     private Category getCategory(Long categoryId, Long userId) {
 
         return categoryRepository
-                .findByIdAndUserId(categoryId, userId)
+                .findByIdAndUserIdAndIsDeletedFalse(categoryId, userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Category not found with ID: " + categoryId
@@ -53,7 +55,8 @@ public class CategoryServiceImpl implements CategoryService {
 
         getUser(userId);
 
-        return categoryRepository.findAllByUserId(userId)
+        return categoryRepository
+                .findAllByUserIdAndIsDeletedFalse(userId)
                 .stream()
                 .map(CategoryMapper::toResponse)
                 .toList();
@@ -68,7 +71,7 @@ public class CategoryServiceImpl implements CategoryService {
 
         String name = request.getName().trim();
 
-        if (categoryRepository.existsByNameIgnoreCaseAndUserId(
+        if (categoryRepository.existsByNameIgnoreCaseAndUserIdAndIsDeletedFalse(
                 name, userId)) {
 
             throw new DuplicateResourceException(
@@ -80,6 +83,9 @@ public class CategoryServiceImpl implements CategoryService {
 
         Category saved = categoryRepository.save(category);
 
+        log.info("Category created | Category ID: {} | User ID: {}",
+                saved.getId(), userId);
+
         return CategoryMapper.toResponse(saved);
     }
 
@@ -90,8 +96,9 @@ public class CategoryServiceImpl implements CategoryService {
 
         String name = request.getName().trim();
 
-        if (categoryRepository.existsByNameIgnoreCaseAndUserIdAndIdNot(
-                name, userId, categoryId)) {
+        if (categoryRepository
+                .existsByNameIgnoreCaseAndUserIdAndIdNotAndIsDeletedFalse(
+                        name, userId, categoryId)) {
 
             throw new DuplicateResourceException(
                     "Another category already uses this name"
@@ -102,6 +109,9 @@ public class CategoryServiceImpl implements CategoryService {
 
         Category updated = categoryRepository.save(category);
 
+        log.info("Category updated | Category ID: {} | User ID: {}",
+                category.getId(), userId);
+
         return CategoryMapper.toResponse(updated);
     }
 
@@ -110,10 +120,14 @@ public class CategoryServiceImpl implements CategoryService {
 
         getUser(userId);
 
-        Category category = getCategory(categoryId, userId);
+        Category category = categoryRepository
+                .findByIdAndUserIdAndIsDeletedFalse(categoryId, userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Category not found"));
+
 
         boolean hasExpenses =
-                expenseRepository.existsByCategoryIdAndUserId(
+                expenseRepository.existsByCategoryIdAndUserIdAndIsDeletedFalse(
                         categoryId, userId
                 );
 
@@ -123,6 +137,12 @@ public class CategoryServiceImpl implements CategoryService {
             );
         }
 
-        categoryRepository.delete(category);
+        log.info("Category deleted | Category ID: {} | User ID: {}",
+                categoryId, userId);
+
+        category.setDeleted(true);
+
+        categoryRepository.save(category);
+
     }
 }
