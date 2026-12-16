@@ -4,14 +4,13 @@ import com.expensetrack.ExpenseTrack.dto.request.ExpenseRequest;
 import com.expensetrack.ExpenseTrack.dto.response.ExpenseResponse;
 import com.expensetrack.ExpenseTrack.entity.*;
 
+import java.time.LocalDateTime;
+
 public class ExpenseMapper {
 
     private ExpenseMapper() {}
 
-    public static Expense toEntity(
-            ExpenseRequest request,
-            User user,
-            Category category) {
+    public static Expense toEntity( ExpenseRequest request, User user, Category category) {
 
         return Expense.builder()
                 .title(request.getTitle().trim())
@@ -19,6 +18,8 @@ public class ExpenseMapper {
                 .expenseDate(request.getExpenseDate())
                 .notes(request.getNotes())
                 .user(user)
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
                 .category(category)
                 .build();
     }
@@ -32,6 +33,7 @@ public class ExpenseMapper {
         expense.setAmount(request.getAmount());
         expense.setExpenseDate(request.getExpenseDate());
         expense.setNotes(request.getNotes());
+        expense.setUpdatedAt(LocalDateTime.now());
         expense.setCategory(category);
     }
 

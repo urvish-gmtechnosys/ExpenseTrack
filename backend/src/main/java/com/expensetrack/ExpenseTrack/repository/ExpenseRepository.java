@@ -60,10 +60,7 @@ public interface ExpenseRepository
         AND e.expenseDate >= :startDate
         AND e.expenseDate < :endDate
     """)
-    BigDecimal getMonthlyTotal(
-            @Param("userId") Long userId,
-            @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate
+    BigDecimal getMonthlyTotal( @Param("userId") Long userId, @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate
     );
 
     @Query("""
@@ -78,9 +75,5 @@ public interface ExpenseRepository
         GROUP BY e.category.id, e.category.name
         ORDER BY SUM(e.amount) DESC
     """)
-    List<CategoryExpenseProjection> getCategorySummary(
-            @Param("userId") Long userId,
-            @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate
-    );
+    List<CategoryExpenseProjection> getCategorySummary( @Param("userId") Long userId, @Param("startDate") LocalDate startDate,@Param("endDate") LocalDate endDate);
 }

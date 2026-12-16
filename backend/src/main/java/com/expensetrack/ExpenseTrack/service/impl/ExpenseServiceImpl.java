@@ -114,15 +114,11 @@ public class ExpenseServiceImpl implements ExpenseService {
 
         User user = getUser(userId);
 
-        Category category = getCategory(
-                request.getCategoryId(), userId
-        );
+        Category category = getCategory( request.getCategoryId(), userId );
 
         checkDuplicate(request, userId, null);
 
-        Expense expense = ExpenseMapper.toEntity(
-                request, user, category
-        );
+        Expense expense = ExpenseMapper.toEntity(  request, user, category );
 
         Expense saved = expenseRepository.save(expense);
 
@@ -246,8 +242,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 
     @Override
     @Transactional(readOnly = true)
-    public ExpenseSummaryResponse getMonthlySummary(
-            Long userId, YearMonth month) {
+    public ExpenseSummaryResponse getMonthlySummary(Long userId, YearMonth month) {
 
         getUser(userId);
 

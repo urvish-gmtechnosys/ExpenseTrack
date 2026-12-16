@@ -84,10 +84,7 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     @Override
-    public CategoryResponse updateCategory(
-            Long userId,
-            Long categoryId,
-            CategoryRequest request) {
+    public CategoryResponse updateCategory(Long userId,Long categoryId,CategoryRequest request) {
 
         Category category = getCategory(categoryId, userId);
 

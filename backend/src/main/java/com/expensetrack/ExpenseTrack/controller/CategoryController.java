@@ -37,9 +37,7 @@ public class CategoryController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<CategoryResponse>> createCategory(
-            @RequestHeader("X-User-Id") Long userId,
-            @Valid @RequestBody CategoryRequest request) {
+    public ResponseEntity<ApiResponse<CategoryResponse>> createCategory(@RequestHeader("X-User-Id") Long userId, @Valid @RequestBody CategoryRequest request) {
 
         CategoryResponse category =
                 categoryService.createCategory(userId, request);

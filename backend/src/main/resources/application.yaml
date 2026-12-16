@@ -41,3 +41,7 @@ api:
     categories: /categories
     expenses: /expenses
     admin: /admin/users
+
+  jwt:
+    secret: THISISJWTSECRETEWHICHISSOOOOSECURED
+    expiration: 86400000
