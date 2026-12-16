@@ -3,10 +3,10 @@ package com.expensetrack.ExpenseTrack.mapper;
 
 import com.expensetrack.ExpenseTrack.dto.response.UserResponse;
 import com.expensetrack.ExpenseTrack.entity.User;
+import org.springframework.stereotype.Component;
 
+@Component
 public class UserMapper {
-
-    private UserMapper() {}
 
     public UserResponse toResponse(User user) {
 

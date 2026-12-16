@@ -5,6 +5,8 @@ import com.expensetrack.ExpenseTrack.dto.response.*;
 
 import com.expensetrack.ExpenseTrack.service.ExpenseService;
 
+import com.expensetrack.ExpenseTrack.service.impl.CurrentUserServiceImpl;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
@@ -18,16 +20,19 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 
 @RestController
-@RequestMapping("/api/expenses")
+@RequestMapping("${api.endpoints.base-path}${api.endpoints.expenses}")
+@SecurityRequirement(name = "bearerAuth")
 @RequiredArgsConstructor
 public class ExpenseController {
 
     private final ExpenseService expenseService;
+    private final CurrentUserServiceImpl currentUserService;
 
     @PostMapping
     public ResponseEntity<ApiResponse<ExpenseResponse>> createExpense(
-            @RequestHeader("X-User-Id") Long userId,
             @Valid @RequestBody ExpenseRequest request) {
+
+        Long userId = currentUserService.getCurrentUserId();
 
         ExpenseResponse expense =
                 expenseService.createExpense(userId, request);
@@ -42,41 +47,22 @@ public class ExpenseController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<Page<ExpenseResponse>>> getExpenses(
-            @RequestHeader("X-User-Id") Long userId,
-
+            @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false)
-            Long categoryId,
-
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate from,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "expenseDate") String sortBy,
+            @RequestParam(defaultValue = "desc") String direction) {
 
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate to,
-
-            @RequestParam(defaultValue = "0")
-            int page,
-
-            @RequestParam(defaultValue = "10")
-            int size,
-
-            @RequestParam(defaultValue = "expenseDate")
-            String sortBy,
-
-            @RequestParam(defaultValue = "desc")
-            String direction) {
+        Long userId = currentUserService.getCurrentUserId();
 
         Page<ExpenseResponse> expenses =
                 expenseService.getExpenses(
-                        userId,
-                        categoryId,
-                        from,
-                        to,
-                        page,
-                        size,
-                        sortBy,
-                        direction
+                        userId, categoryId, from, to,
+                        page, size, sortBy, direction
                 );
 
         return ResponseEntity.ok(
@@ -90,8 +76,9 @@ public class ExpenseController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<ExpenseResponse>> getExpense(
-            @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long id) {
+
+        Long userId = currentUserService.getCurrentUserId();
 
         ExpenseResponse expense =
                 expenseService.getExpense(userId, id);
@@ -107,9 +94,10 @@ public class ExpenseController {
 
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<ExpenseResponse>> updateExpense(
-            @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long id,
             @Valid @RequestBody ExpenseRequest request) {
+
+        Long userId = currentUserService.getCurrentUserId();
 
         ExpenseResponse expense =
                 expenseService.updateExpense(userId, id, request);
@@ -125,8 +113,9 @@ public class ExpenseController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteExpense(
-            @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long id) {
+
+        Long userId = currentUserService.getCurrentUserId();
 
         expenseService.deleteExpense(userId, id);
 
@@ -141,11 +130,10 @@ public class ExpenseController {
     @GetMapping("/summary")
     public ResponseEntity<ApiResponse<ExpenseSummaryResponse>>
     getMonthlySummary(
-            @RequestHeader("X-User-Id") Long userId,
-
             @RequestParam
-            @DateTimeFormat(pattern = "yyyy-MM")
-            YearMonth month) {
+            @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
+
+        Long userId = currentUserService.getCurrentUserId();
 
         ExpenseSummaryResponse summary =
                 expenseService.getMonthlySummary(userId, month);

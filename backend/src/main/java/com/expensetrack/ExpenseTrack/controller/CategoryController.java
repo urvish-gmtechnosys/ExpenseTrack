@@ -5,6 +5,8 @@ import com.expensetrack.ExpenseTrack.dto.response.*;
 
 import com.expensetrack.ExpenseTrack.service.CategoryService;
 
+import com.expensetrack.ExpenseTrack.service.impl.CurrentUserServiceImpl;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
@@ -15,17 +17,21 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/categories")
+@RequestMapping("${api.endpoints.base-path}${api.endpoints.categories}")
+@SecurityRequirement(name = "bearerAuth")
 @RequiredArgsConstructor
 public class CategoryController {
 
     private final CategoryService categoryService;
+    private final CurrentUserServiceImpl currentUserService;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<CategoryResponse>>> getCategories(
-            @RequestHeader("X-User-Id") Long userId) {
+    public ResponseEntity<ApiResponse<List<CategoryResponse>>> getCategories() {
 
-        List<CategoryResponse> categories = categoryService.getCategories(userId);
+        Long userId = currentUserService.getCurrentUserId();
+
+        List<CategoryResponse> categories =
+                categoryService.getCategories(userId);
 
         return ResponseEntity.ok(
                 ApiResponse.<List<CategoryResponse>>builder()
@@ -37,7 +43,10 @@ public class CategoryController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<CategoryResponse>> createCategory(@RequestHeader("X-User-Id") Long userId, @Valid @RequestBody CategoryRequest request) {
+    public ResponseEntity<ApiResponse<CategoryResponse>> createCategory(
+            @Valid @RequestBody CategoryRequest request) {
+
+        Long userId = currentUserService.getCurrentUserId();
 
         CategoryResponse category =
                 categoryService.createCategory(userId, request);
@@ -52,9 +61,10 @@ public class CategoryController {
 
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<CategoryResponse>> updateCategory(
-            @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long id,
             @Valid @RequestBody CategoryRequest request) {
+
+        Long userId = currentUserService.getCurrentUserId();
 
         CategoryResponse category =
                 categoryService.updateCategory(userId, id, request);
@@ -70,8 +80,9 @@ public class CategoryController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteCategory(
-            @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long id) {
+
+        Long userId = currentUserService.getCurrentUserId();
 
         categoryService.deleteCategory(userId, id);
 

@@ -9,4 +9,5 @@ public interface CategoryExpenseProjection {
     String getCategoryName();
 
     BigDecimal getTotalSpent();
+
 }

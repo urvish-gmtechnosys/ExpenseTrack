@@ -3,7 +3,7 @@ spring:
     name: ExpenseTrack
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/postgres
+    url: jdbc:postgresql://localhost:5432/ExpenseTrack
     username: postgres
     password: root
     driver-class-name: org.postgresql.Driver
@@ -38,10 +38,11 @@ spring:
 api:
   endpoints:
     base-path: /api
+    auth: /auth
     categories: /categories
     expenses: /expenses
     admin: /admin/users
 
-  jwt:
-    secret: THISISJWTSECRETEWHICHISSOOOOSECURED
-    expiration: 86400000
+jwt:
+  secret: THISISJWTSECRETEWHICHISSOOOOSECUREDTHISISJWTSECRETEWHICHISSOOOOSECURED
+  expiration: 86400000
