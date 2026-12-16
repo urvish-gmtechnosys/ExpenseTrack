@@ -6,6 +6,7 @@ import com.expensetrack.ExpenseTrack.dto.response.*;
 
 import com.expensetrack.ExpenseTrack.entity.User;
 import com.expensetrack.ExpenseTrack.service.impl.AuthServiceImpl;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
@@ -28,9 +29,10 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request ,
+                                              HttpServletRequest httpRequest) {
 
-        return new ResponseEntity<>(authService.login(request) , HttpStatus.OK) ;
+        return new ResponseEntity<>(authService.login(request,httpRequest) , HttpStatus.OK) ;
 
 
     }

@@ -1,33 +1,33 @@
 package com.expensetrack.ExpenseTrack.service.impl;
 
-
 import com.expensetrack.ExpenseTrack.dto.request.*;
 import com.expensetrack.ExpenseTrack.dto.response.AuthResponse;
+import com.expensetrack.ExpenseTrack.dto.response.LoginDetails;
 import com.expensetrack.ExpenseTrack.dto.response.UserResponse;
 import com.expensetrack.ExpenseTrack.entity.*;
 import com.expensetrack.ExpenseTrack.enums.Role;
 import com.expensetrack.ExpenseTrack.exception.DuplicateResourceException;
 import com.expensetrack.ExpenseTrack.exception.InvalidCredentialsException;
+import com.expensetrack.ExpenseTrack.exception.ResourceNotFoundException;
 import com.expensetrack.ExpenseTrack.repository.UserRepository;
 import com.expensetrack.ExpenseTrack.security.JwtService;
 import com.expensetrack.ExpenseTrack.service.AuthService;
 
+import com.expensetrack.ExpenseTrack.service.EmailService;
+import com.expensetrack.ExpenseTrack.util.LoginDetailsFactory;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
 
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import lombok.extern.slf4j.Slf4j;
@@ -42,6 +42,8 @@ public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
+    private final EmailService emailService;
+    private final LoginDetailsFactory loginDetailsFactory;
 
     @Override
     public AuthResponse register(RegisterRequest request) {
@@ -62,7 +64,12 @@ public class AuthServiceImpl implements AuthService {
         user.setRole(Role.USER);
         user.setCreatedAt(LocalDateTime.now());
 
-        userRepository.save(user);
+        User savedUser = userRepository.save(user);
+
+        emailService.sendWelcomeEmail(
+                savedUser.getEmail(),
+                savedUser.getFullName()
+        );
 
         UserDetails userDetails =
                 org.springframework.security.core.userdetails.User
@@ -78,7 +85,8 @@ public class AuthServiceImpl implements AuthService {
 
 
     @Override
-    public AuthResponse login(LoginRequest request) {
+    public AuthResponse login(LoginRequest request ,
+                              HttpServletRequest httpRequest) {
 
         try {
             Authentication authentication =
@@ -89,10 +97,23 @@ public class AuthServiceImpl implements AuthService {
                             )
                     );
 
-            UserDetails userDetails =
-                    (UserDetails) authentication.getPrincipal();
+            UserDetails userDetails = (UserDetails) authentication.getPrincipal();
 
             String token = jwtService.generateToken(userDetails);
+
+            User user = userRepository
+                    .findByEmailIgnoreCaseAndIsDeletedFalse(request.getEmail().trim())
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException("User not found")
+                    );
+
+            LoginDetails details = loginDetailsFactory.create(httpRequest);
+
+            emailService.sendLoginNotification(
+                    user.getEmail(),
+                    user.getFullName(),
+                    details
+            );
 
             log.info("User login successful");
 
