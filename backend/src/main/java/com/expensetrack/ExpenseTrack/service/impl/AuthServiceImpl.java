@@ -65,11 +65,19 @@ public class AuthServiceImpl implements AuthService {
         user.setCreatedAt(LocalDateTime.now());
 
         User savedUser = userRepository.save(user);
+        log.info("[MAIL][REGISTER] User saved id={} email={}. Starting welcome email.",
+                savedUser.getId(), savedUser.getEmail());
 
-        emailService.sendWelcomeEmail(
-                savedUser.getEmail(),
-                savedUser.getFullName()
-        );
+        try {
+            emailService.sendWelcomeEmail(
+                    savedUser.getEmail(),
+                    savedUser.getFullName()
+            );
+            log.info("[MAIL][REGISTER] Welcome email call returned for {}", savedUser.getEmail());
+        } catch (Exception ex) {
+            log.error("[MAIL][REGISTER] Welcome email threw after user save. email={}",
+                    savedUser.getEmail(), ex);
+        }
 
         UserDetails userDetails =
                 org.springframework.security.core.userdetails.User
@@ -107,13 +115,28 @@ public class AuthServiceImpl implements AuthService {
                             new ResourceNotFoundException("User not found")
                     );
 
-            LoginDetails details = loginDetailsFactory.create(httpRequest);
+            LoginDetails details;
+            try {
+                details = loginDetailsFactory.create(httpRequest);
+            } catch (Exception ex) {
+                log.error("[MAIL][LOGIN] Failed to build login details. email={}",
+                        user.getEmail(), ex);
+                details = null;
+            }
 
-            emailService.sendLoginNotification(
-                    user.getEmail(),
-                    user.getFullName(),
-                    details
-            );
+            log.info("[MAIL][LOGIN] Auth succeeded for {}. Starting login notification email.",
+                    user.getEmail());
+
+            try {
+                emailService.sendLoginNotification(
+                        user.getEmail(),
+                        user.getFullName(),
+                        details
+                );
+                log.info("[MAIL][LOGIN] Login notification call returned for {}", user.getEmail());
+            } catch (Exception ex) {
+                log.error("[MAIL][LOGIN] Login notification threw. email={}", user.getEmail(), ex);
+            }
 
             log.info("User login successful");
 

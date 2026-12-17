@@ -132,7 +132,7 @@ public class CategoryServiceImpl implements CategoryService {
                 );
 
         if (hasExpenses) {
-            throw new RuntimeException(
+            throw new DuplicateResourceException(
                     "Cannot delete category because it contains expenses"
             );
         }

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Wallet } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { AuthApiError } from "../utils/AuthApiError";
 
 const Login = () => {
     const navigate = useNavigate();
@@ -13,7 +14,8 @@ const Login = () => {
         password: "",
     });
 
-    const [error, setError] = useState("");
+    // const [error, setErrors] = useState("");
+    const [errors, setErrors] = useState([]);
     const [submitting, setSubmitting] = useState(false);
 
     const handleChange = (e) => {
@@ -25,7 +27,7 @@ const Login = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setError("");
+        setErrors("");
         setSubmitting(true);
 
         try {
@@ -36,11 +38,14 @@ const Login = () => {
                 { replace: true }
             );
         } catch (error) {
-            setError(
-                error.response?.data?.message ||
-                error.message ||
-                "Unable to login. Please try again."
-            );
+            // setErrors(
+            //     error.response?.data?.message ||
+            //     error.message ||
+            //     "Unable to login. Please try again."
+            // );
+
+            setErrors(AuthApiError(error));
+
         } finally {
             setSubmitting(false);
         }
@@ -63,11 +68,21 @@ const Login = () => {
                     </p>
                 </div>
 
-                {error && (
-                    <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
-                        {error}
+
+                {errors.length > 0 && (
+                    <div className="mb-5 space-y-2">
+                        {errors.map((error, index) => (
+                            <div
+                                key={index}
+                                className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-600"
+                            >
+                                <span className="font-bold">!</span>
+                                <span>{error}</span>
+                            </div>
+                        ))}
                     </div>
                 )}
+
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <div>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Wallet } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { AuthApiError } from "../utils/AuthApiError";
 
 const Register = () => {
     const navigate = useNavigate();
@@ -14,7 +15,9 @@ const Register = () => {
         password: "",
     });
 
-    const [error, setError] = useState("");
+    // const [error, setErrors] = useState("");
+    const [errors, setErrors] = useState([]);
+
     const [submitting, setSubmitting] = useState(false);
 
     const handleChange = (e) => {
@@ -26,15 +29,16 @@ const Register = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setError("");
+        setErrors([]);
 
+        // Frontend validation
         if (form.fullName.trim().length < 3) {
-            setError("Full name must contain at least 3 characters.");
+            setErrors(["Full name must contain at least 3 characters."]);
             return;
         }
 
         if (form.password.length < 8) {
-            setError("Password must contain at least 8 characters.");
+            setErrors(["Password must contain at least 8 characters."]);
             return;
         }
 
@@ -56,10 +60,12 @@ const Register = () => {
                 navigate("/login", { replace: true });
             }
         } catch (error) {
-            setError(
-                error.response?.data?.message ||
-                error.message ||
-                "Registration failed. Please try again."
+            const apiErrors = AuthApiError(error);
+
+            setErrors(
+                Array.isArray(apiErrors)
+                    ? apiErrors
+                    : [apiErrors]
             );
         } finally {
             setSubmitting(false);
@@ -83,11 +89,22 @@ const Register = () => {
                     </p>
                 </div>
 
-                {error && (
-                    <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
-                        {error}
+                {/* Validation Errors */}
+                {errors.length > 0 && (
+                    <div className="mb-5 space-y-2">
+                        {errors.map((error, index) => (
+                            <div
+                                key={index}
+                                className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-600"
+                            >
+                                <span className="font-bold">!</span>
+                                <span>{error}</span>
+                            </div>
+                        ))}
                     </div>
                 )}
+
+
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <div>

@@ -5,6 +5,8 @@ import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailAuthenticationException;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -23,10 +25,14 @@ public class EmailService {
     private String appName;
 
     public void sendWelcomeEmail(String toEmail, String fullName) {
+        log.info("[MAIL][WELCOME][START] to={} fullNamePresent={}",
+                toEmail, fullName != null && !fullName.isBlank());
 
-        String subject = "Welcome to " + appName + "!";
+        try {
+            log.info("[MAIL][WELCOME][STAGE] BUILD_TEMPLATE");
+            String subject = "Welcome to " + appName + "!";
 
-        String html = """
+            String html = """
             <div style="font-family: Arial, sans-serif; max-width: 600px;
                         margin: auto; padding: 30px; color: #333;">
 
@@ -59,20 +65,40 @@ public class EmailService {
             </div>
             """.formatted(escapeHtml(fullName));
 
-        sendEmail(toEmail, subject, html);
-
-        log.info("Welcome email requested");
+            sendEmail("WELCOME", toEmail, subject, html);
+            log.info("[MAIL][WELCOME][DONE] to={}", toEmail);
+        } catch (Exception ex) {
+            log.error("[MAIL][WELCOME][FAILED] to={} cause={}",
+                    toEmail, describeFailure(ex), ex);
+        }
     }
-
 
     public void sendLoginNotification(
             String toEmail,
             String fullName,
             LoginDetails details
     ) {
-        String subject = "Successful login to your ExpenseTrack account";
+        log.info("[MAIL][LOGIN][START] to={} fullNamePresent={} detailsPresent={}",
+                toEmail,
+                fullName != null && !fullName.isBlank(),
+                details != null);
 
-        String html = """
+        try {
+            if (details == null) {
+                throw new IllegalArgumentException("LoginDetails is null; cannot build login email");
+            }
+
+            log.info("[MAIL][LOGIN][STAGE] BUILD_TEMPLATE time={} tz={} ip={} device={} browser={} os={}",
+                    details.getLoginTime(),
+                    details.getTimeZone(),
+                    details.getIpAddress(),
+                    details.getDeviceType(),
+                    details.getBrowser(),
+                    details.getOperatingSystem());
+
+            String subject = "Successful login to your ExpenseTrack account";
+
+            String html = """
         <!DOCTYPE html>
         <html>
         <body style="margin:0; padding:0; background:#f3f4f6;
@@ -191,55 +217,97 @@ public class EmailService {
         </body>
         </html>
         """.formatted(
-                escapeHtml(fullName),
-                escapeHtml(toEmail),
-                escapeHtml(details.getLoginTime()),
-                escapeHtml(details.getTimeZone()),
-                escapeHtml(details.getIpAddress()),
-                escapeHtml(details.getDeviceType()),
-                escapeHtml(details.getBrowser()),
-                escapeHtml(details.getOperatingSystem()),
-                escapeHtml(details.getUserAgent())
-        );
+                    escapeHtml(fullName),
+                    escapeHtml(toEmail),
+                    escapeHtml(details.getLoginTime()),
+                    escapeHtml(details.getTimeZone()),
+                    escapeHtml(details.getIpAddress()),
+                    escapeHtml(details.getDeviceType()),
+                    escapeHtml(details.getBrowser()),
+                    escapeHtml(details.getOperatingSystem()),
+                    escapeHtml(details.getUserAgent())
+            );
 
-        sendEmail(toEmail, subject, html);
-
-        log.info("Login notification requested");
+            sendEmail("LOGIN", toEmail, subject, html);
+            log.info("[MAIL][LOGIN][DONE] to={}", toEmail);
+        } catch (Exception ex) {
+            log.error("[MAIL][LOGIN][FAILED] to={} cause={}",
+                    toEmail, describeFailure(ex), ex);
+        }
     }
 
+    private void sendEmail(String kind, String to, String subject, String html) {
+        long started = System.nanoTime();
 
-    private void sendEmail(String to, String subject, String html) {
+        log.info("[MAIL][{}][STAGE] VALIDATE to={} from={} appName={} subject={}",
+                kind, to, fromEmail, appName, subject);
 
-        log.info("Attempting to send email | Recipient: {}", to);
+        if (to == null || to.isBlank()) {
+            log.error("[MAIL][{}][FAILED] Recipient email is blank", kind);
+            return;
+        }
+        if (fromEmail == null || fromEmail.isBlank()) {
+            log.error("[MAIL][{}][FAILED] app.mail.from is blank", kind);
+            return;
+        }
+        if (html == null || html.isBlank()) {
+            log.error("[MAIL][{}][FAILED] HTML body is blank", kind);
+            return;
+        }
+        if (mailSender == null) {
+            log.error("[MAIL][{}][FAILED] JavaMailSender bean is null", kind);
+            return;
+        }
 
         try {
+            log.info("[MAIL][{}][STAGE] CREATE_MIME", kind);
             MimeMessage message = mailSender.createMimeMessage();
 
-            MimeMessageHelper helper =
-                    new MimeMessageHelper(message, true, "UTF-8");
-
+            log.info("[MAIL][{}][STAGE] SET_HEADERS", kind);
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(fromEmail, appName);
             helper.setTo(to);
             helper.setSubject(subject);
             helper.setText(html, true);
 
+            log.info("[MAIL][{}][STAGE] SMTP_SEND host-from={} to={}", kind, fromEmail, to);
             mailSender.send(message);
 
-            log.info("Email sent successfully | Recipient: {}", to);
-
+            long elapsedMs = (System.nanoTime() - started) / 1_000_000;
+            log.info("[MAIL][{}][STAGE] SMTP_OK elapsedMs={}", kind, elapsedMs);
+        } catch (MailAuthenticationException ex) {
+            log.error("[MAIL][{}][FAILED] SMTP authentication rejected. Check Gmail app password. cause={}",
+                    kind, describeFailure(ex), ex);
+        } catch (MailSendException ex) {
+            log.error("[MAIL][{}][FAILED] SMTP send failed (TLS/network/recipient). cause={}",
+                    kind, describeFailure(ex), ex);
         } catch (Exception ex) {
-
-            log.error(
-                    "Email sending failed | Exception: {} | Message: {}",
-                    ex.getClass().getSimpleName(),
-                    ex.getMessage()
-            );
+            log.error("[MAIL][{}][FAILED] Unexpected error during send. cause={}",
+                    kind, describeFailure(ex), ex);
         }
     }
 
+    private static String describeFailure(Throwable ex) {
+        StringBuilder chain = new StringBuilder();
+        Throwable current = ex;
+        int depth = 0;
+        while (current != null && depth < 8) {
+            if (depth > 0) {
+                chain.append(" <- ");
+            }
+            chain.append(current.getClass().getSimpleName())
+                    .append(": ")
+                    .append(current.getMessage());
+            current = current.getCause();
+            depth++;
+        }
+        return chain.toString();
+    }
 
     private String escapeHtml(String value) {
-        if (value == null) return "";
+        if (value == null) {
+            return "";
+        }
 
         return value
                 .replace("&", "&amp;")
