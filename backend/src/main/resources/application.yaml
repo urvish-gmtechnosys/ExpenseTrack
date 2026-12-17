@@ -1,31 +1,32 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
+
   application:
-    name: ExpenseTrack
+    name: ${APP_NAME:ExpenseTrack}
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/ExpenseTrack
-    username: postgres
-    password: root
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
     hibernate:
       ddl-auto: update
-#    show-sql: true
     properties:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
   profiles:
-    active: dev
-#   active: prod
+    active: ${SPRING_PROFILES_ACTIVE:dev}
 
   mail:
     host: smtp.gmail.com
     port: 587
-    username: urvish.api.0706@gmail.com
-    password: iyhneszokpslncbb
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
     properties:
       mail:
         smtp:
@@ -39,27 +40,8 @@ spring:
 
 app:
   mail:
-    from: urvish.api.0706@gmail.com
-  name: ExpenseTrack
-
-
-
-
-#  datasource:
-#    url: jdbc:mysql://localhost:3306/expenseTrack?createDatabaseIfNotExist=true
-#    username: root
-#    password: root
-#    driver-class-name: com.mysql.cj.jdbc.Driver
-#
-#  jpa:
-#    hibernate:
-#      ddl-auto: update
-#    show-sql: true
-#    properties:
-#      hibernate:
-#        format_sql: true
-#        dialect: org.hibernate.dialect.MySQLDialect
-#
+    from: ${APP_MAIL_FROM}
+  name: ${APP_NAME:ExpenseTrack}
 
 api:
   endpoints:
@@ -70,6 +52,5 @@ api:
     admin: /admin/users
 
 jwt:
-  secret: THISISJWTSECRETEWHICHISSOOOOSECUREDTHISISJWTSECRETEWHICHISSOOOOSECURED
-  expiration: 86400000
-
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:86400000}
