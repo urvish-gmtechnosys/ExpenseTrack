@@ -5,6 +5,12 @@ target/
 !**/src/test/**/target/
 
 ./logs
+# Ignore all .log files anywhere in the project
+*.log
+
+# Ignore an entire logs directory
+logs/
+log/
 
 ### STS ###
 .apt_generated
