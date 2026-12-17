@@ -11,6 +11,8 @@ import com.expensetrack.ExpenseTrack.service.UserService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -23,13 +25,19 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final UserMapper userMapper;
 
-    @Override
-    public List<UserResponse> getAllUsers() {
 
-        return userRepository.findAllByIsDeletedFalse()
-                .stream()
-                .map(userMapper::toResponse)
-                .toList();
+    @Override
+    public Page<UserResponse> getAllUsers(String email, Role role ,Pageable pageable) {
+
+        System.out.println(email +" === " + role);
+
+        Page<User> users = userRepository.searchActiveUsers(
+                email == null || email.isBlank() ? null : email.trim(),
+                role,
+                pageable
+        );
+
+        return users.map(userMapper::toResponse);
     }
 
     @Override

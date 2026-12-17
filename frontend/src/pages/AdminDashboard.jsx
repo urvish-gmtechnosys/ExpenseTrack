@@ -1,6 +1,10 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
+FileBarChart,
+    Download,
+    Info,
+    Loader2,
     LogOut,
     Users,
     Pencil,
@@ -10,7 +14,10 @@ import {
     UserRound,
     CalendarDays,
     Mail,
-    Hash
+    Hash,
+    Search,
+    ChevronLeft,
+    ChevronRight
 } from "lucide-react";
 
 import adminService from "../services/adminService";
@@ -34,16 +41,41 @@ const AdminDashboard = () => {
         role: "USER"
     });
 
-    const fetchUsers = async () => {
+
+    const [emailSearch, setEmailSearch] = useState("");
+    const [roleFilter, setRoleFilter] = useState("");
+
+    const [page, setPage] = useState(0);
+    const [pageSize, setPageSize] = useState(10);
+
+    const [totalElements, setTotalElements] = useState(0);
+    const [totalPages, setTotalPages] = useState(0);
+
+
+
+    const [selectedRole, setSelectedRole] = useState("ALL");
+    const [selectedFormat, setSelectedFormat] = useState("PDF");
+    const [fromDate, setFromDate] = useState("");
+    const [toDate, setToDate] = useState("");
+    const [exportLoading, setExportLoading] = useState(false);
+
+
+    const fetchUsers = useCallback(async () => {
         try {
             setLoading(true);
 
-            const response = await adminService.getAllUsers();
+            const response = await adminService.getAllUsers({
+                page,
+                size: pageSize,
+                email: emailSearch.trim(),
+                role: roleFilter || undefined
+            });
+
             const data = response.data ?? response;
 
-            setUsers(
-                Array.isArray(data) ? data : data.content ?? []
-            );
+            setUsers(data.content ?? []);
+            setTotalElements(data.totalElements ?? 0);
+            setTotalPages(data.totalPages ?? 0);
 
         } catch (error) {
             toast.error(
@@ -53,7 +85,16 @@ const AdminDashboard = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [page, pageSize, emailSearch, roleFilter]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            fetchUsers();
+        }, 350);
+
+        return () => clearTimeout(timer);
+    }, [fetchUsers]);
+
 
     useEffect(() => {
         fetchUsers();
@@ -139,6 +180,48 @@ const AdminDashboard = () => {
         }
     };
 
+
+
+    const handleExportUsers = async () => {
+        try {
+            const response = await adminService.exportUsers({
+                role: selectedRole,
+                fromDate: fromDate || undefined,
+                toDate: toDate || undefined,
+                format: selectedFormat
+            });
+
+            const blob = new Blob(
+                [response.data],
+                {
+                    type:
+                        selectedFormat === "PDF"
+                            ? "application/pdf"
+                            : selectedFormat === "CSV"
+                                ? "text/csv"
+                                : "application/xml"
+                }
+            );
+
+            const url = window.URL.createObjectURL(blob);
+
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `users_report.${selectedFormat.toLowerCase()}`;
+
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+            window.URL.revokeObjectURL(url);
+
+            toast.success("Report downloaded successfully");
+
+        } catch (error) {
+            toast.error("Failed to export users");
+        }
+    };
+
     const isCurrentUser = (userId) =>
         Number(user?.id) === Number(userId);
 
@@ -221,9 +304,10 @@ const AdminDashboard = () => {
                 </div>
 
                 {/* User Table */}
-                <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+                <div className="border-b border-slate-100 p-5">
 
-                    <div className="flex items-center justify-between border-b border-slate-100 p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+
                         <div>
                             <h2 className="text-lg font-bold text-slate-900">
                                 Registered Users
@@ -241,105 +325,349 @@ const AdminDashboard = () => {
                         >
                             Refresh
                         </button>
+
                     </div>
 
+                    {/* Search and Filters */}
+                    <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+
+                        {/* Email Search */}
+                        <div className="relative flex-1">
+
+                            <Search
+                                size={18}
+                                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                            />
+
+                            <input
+                                type="text"
+                                value={emailSearch}
+                                onChange={(e) => {
+                                    setEmailSearch(e.target.value);
+                                    setPage(0);
+                                }}
+                                placeholder="Search users by email..."
+                                className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                            />
+
+                        </div>
+
+                        {/* Role Filter */}
+                        <select
+                            value={roleFilter}
+                            onChange={(e) => {
+                                setRoleFilter(e.target.value);
+                                setPage(0);
+                            }}
+                            className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                        >
+                            <option value="">All Roles</option>
+                            <option value="USER">Users</option>
+                            <option value="ADMIN">Admins</option>
+                        </select>
+
+                        {/* Page Size */}
+                        <select
+                            value={pageSize}
+                            onChange={(e) => {
+                                setPageSize(Number(e.target.value));
+                                setPage(0);
+                            }}
+                            className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                        >
+                            <option value={10}>10 per page</option>
+                            <option value={20}>20 per page</option>
+                            <option value={50}>50 per page</option>
+                            <option value={100}>100 per page</option>
+                        </select>
+
+                        {/* CLEAR BTN */}
+                        <button
+                            onClick={() => {
+                                setEmailSearch("");
+                                setRoleFilter("");
+                            }}
+                            className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-50"
+                        >
+                            Clear
+                        </button>
+
+                    </div>
+
+                    <div className="mt-4 text-sm text-slate-500">
+                        Showing {users.length} of {totalElements} matching users
+                    </div>
+
+                </div>
+
+
+                {/* Users Table */}
+                <div className="overflow-x-auto">
                     {loading ? (
                         <div className="p-12 text-center text-slate-500">
                             Loading users...
                         </div>
                     ) : users.length === 0 ? (
                         <div className="p-12 text-center">
-                            <Users className="mx-auto mb-3 text-slate-300" size={35} />
-
+                            <Users
+                                className="mx-auto mb-3 text-slate-300"
+                                size={35}
+                            />
                             <p className="font-medium text-slate-600">
                                 No users found
                             </p>
                         </div>
                     ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[850px] text-left text-sm">
+                        <table className="w-full min-w-[850px] text-left text-sm">
 
-                                <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
-                                    <tr>
-                                        <th className="px-5 py-4">ID</th>
-                                        <th className="px-5 py-4">Full Name</th>
-                                        <th className="px-5 py-4">Email</th>
-                                        <th className="px-5 py-4">Role</th>
-                                        <th className="px-5 py-4">Created At</th>
-                                        <th className="px-5 py-4 text-center">Actions</th>
-                                    </tr>
-                                </thead>
+                            <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+                                <tr>
+                                    <th className="px-5 py-4">ID</th>
+                                    <th className="px-5 py-4">Full Name</th>
+                                    <th className="px-5 py-4">Email</th>
+                                    <th className="px-5 py-4">Role</th>
+                                    <th className="px-5 py-4">Created At</th>
+                                    <th className="px-5 py-4 text-center">Actions</th>
+                                </tr>
+                            </thead>
 
-                                <tbody>
-                                    {users.map((item) => (
-                                        <tr
-                                            key={item.id}
-                                            className="border-t border-slate-100 transition hover:bg-slate-50/70"
-                                        >
-                                            <td className="px-5 py-4 font-medium text-slate-500">
-                                                #{item.id}
-                                            </td>
+                            <tbody>
+                                {users.map((item) => (
+                                    <tr
+                                        key={item.id}
+                                        className="border-t border-slate-100 transition hover:bg-slate-50/70"
+                                    >
+                                        <td className="px-5 py-4 font-medium text-slate-500">
+                                            #{item.id}
+                                        </td>
 
-                                            <td className="px-5 py-4 font-semibold text-slate-800">
-                                                {item.fullName}
-                                                {isCurrentUser(item.id) && (
-                                                    <span className="ml-2 rounded-full bg-indigo-50 px-2 py-1 text-xs text-indigo-600">
-                                                        You
-                                                    </span>
-                                                )}
-                                            </td>
+                                        <td className="px-5 py-4 font-semibold text-slate-800">
+                                            {item.fullName}
 
-                                            <td className="px-5 py-4 text-slate-600">
-                                                {item.email}
-                                            </td>
-
-                                            <td className="px-5 py-4">
-                                                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                                                    item.role === "ADMIN"
-                                                        ? "bg-purple-50 text-purple-700"
-                                                        : "bg-blue-50 text-blue-700"
-                                                }`}>
-                                                    {item.role}
+                                            {isCurrentUser(item.id) && (
+                                                <span className="ml-2 rounded-full bg-indigo-50 px-2 py-1 text-xs text-indigo-600">
+                                                    You
                                                 </span>
-                                            </td>
+                                            )}
+                                        </td>
 
-                                            <td className="px-5 py-4 text-slate-500">
-                                                {formatDate(item.createdAt)}
-                                            </td>
+                                        <td className="px-5 py-4 text-slate-600">
+                                            {item.email}
+                                        </td>
 
-                                            <td className="px-5 py-4">
-                                                <div className="flex justify-center gap-2">
+                                        <td className="px-5 py-4">
+                                            <span
+                                                className={`rounded-full px-3 py-1 text-xs font-semibold ${item.role === "ADMIN"
+                                                    ? "bg-purple-50 text-purple-700"
+                                                    : "bg-blue-50 text-blue-700"
+                                                    }`}
+                                            >
+                                                {item.role}
+                                            </span>
+                                        </td>
 
-                                                    <button
-                                                        onClick={() => handleEdit(item)}
-                                                        disabled={isCurrentUser(item.id)}
-                                                        title="Edit user"
-                                                        className="rounded-lg bg-indigo-50 p-2 text-indigo-600 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-40"
-                                                    >
-                                                        <Pencil size={17} />
-                                                    </button>
+                                        <td className="px-5 py-4 text-slate-500">
+                                            {formatDate(item.createdAt)}
+                                        </td>
 
-                                                    <button
-                                                        onClick={() => setDeleteUser(item)}
-                                                        disabled={isCurrentUser(item.id)}
-                                                        title="Delete user"
-                                                        className="rounded-lg bg-red-50 p-2 text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
-                                                    >
-                                                        <Trash2 size={17} />
-                                                    </button>
+                                        <td className="px-5 py-4">
+                                            <div className="flex justify-center gap-2">
 
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
+                                                <button
+                                                    onClick={() => handleEdit(item)}
+                                                    disabled={isCurrentUser(item.id)}
+                                                    title="Edit user"
+                                                    className="rounded-lg bg-indigo-50 p-2 text-indigo-600 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-40"
+                                                >
+                                                    <Pencil size={17} />
+                                                </button>
 
-                            </table>
-                        </div>
+                                                <button
+                                                    onClick={() => setDeleteUser(item)}
+                                                    disabled={isCurrentUser(item.id)}
+                                                    title="Delete user"
+                                                    className="rounded-lg bg-red-50 p-2 text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+                                                >
+                                                    <Trash2 size={17} />
+                                                </button>
+
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+
+                        </table>
                     )}
-
                 </div>
+
+
+                {/* Pagination */}
+                {!loading && totalElements > 0 && (
+                    <div className="flex flex-col gap-4 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+
+                        <p className="text-sm text-slate-500">
+                            Page {page + 1} of {totalPages}
+                        </p>
+
+                        <div className="flex items-center justify-between gap-3 sm:justify-end">
+
+                            <button
+                                onClick={() => setPage((prev) => prev - 1)}
+                                disabled={page === 0}
+                                className="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                <ChevronLeft size={17} />
+                                Previous
+                            </button>
+
+                            <span className="rounded-lg bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-600">
+                                {page + 1}
+                            </span>
+
+                            <button
+                                onClick={() => setPage((prev) => prev + 1)}
+                                disabled={page >= totalPages - 1}
+                                className="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                Next
+                                <ChevronRight size={17} />
+                            </button>
+
+                        </div>
+
+                    </div>
+                )}
+
+                {/* EXPORT USERS */}
+                <div className="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+
+                    {/* Header */}
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-gray-100 px-6 py-5">
+
+                        <div className="flex items-center gap-3">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                                <FileBarChart size={22} />
+                            </div>
+
+                            <div>
+                                <h2 className="text-lg font-semibold text-gray-800">
+                                    Export User Report
+                                </h2>
+                                <p className="text-sm text-gray-500">
+                                    Filter users and download reports in your preferred format.
+                                </p>
+                            </div>
+                        </div>
+
+                        <span className="w-fit rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
+                            Admin Only
+                        </span>
+                    </div>
+
+                    {/* Filters */}
+                    <div className="p-6">
+
+                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+
+                            {/* Role */}
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-gray-700">
+                                    User Type
+                                </label>
+
+                                <select
+                                    value={selectedRole}
+                                    onChange={(e) => setSelectedRole(e.target.value)}
+                                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50"
+                                >
+                                    <option value="ALL">All Users</option>
+                                    <option value="USER">Only Users</option>
+                                    <option value="ADMIN">Only Admins</option>
+                                </select>
+                            </div>
+
+                            {/* From Date */}
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-gray-700">
+                                    From Date
+                                </label>
+
+                                <input
+                                    type="date"
+                                    value={fromDate}
+                                    max={toDate || undefined}
+                                    onChange={(e) => setFromDate(e.target.value)}
+                                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50"
+                                />
+                            </div>
+
+                            {/* To Date */}
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-gray-700">
+                                    To Date
+                                </label>
+
+                                <input
+                                    type="date"
+                                    value={toDate}
+                                    min={fromDate || undefined}
+                                    onChange={(e) => setToDate(e.target.value)}
+                                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50"
+                                />
+                            </div>
+
+                            {/* Format */}
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-gray-700">
+                                    Export Format
+                                </label>
+
+                                <select
+                                    value={selectedFormat}
+                                    onChange={(e) => setSelectedFormat(e.target.value)}
+                                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50"
+                                >
+                                    <option value="PDF">PDF Document</option>
+                                    <option value="CSV">CSV Spreadsheet</option>
+                                    <option value="XML">XML File</option>
+                                </select>
+                            </div>
+
+                        </div>
+
+                        {/* Footer */}
+                        <div className="mt-6 flex flex-col gap-4 border-t border-gray-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+
+                            <p className="text-sm text-gray-500">
+                                <Info size={15} className="mr-1 inline-block text-gray-400" />
+                                Leave dates empty to include all matching users.
+                            </p>
+
+                            <button
+                                onClick={handleExportUsers}
+                                disabled={exportLoading}
+                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {exportLoading ? (
+                                    <>
+                                        <Loader2 size={18} className="animate-spin" />
+                                        Generating Report...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Download size={18} />
+                                        Download Report
+                                    </>
+                                )}
+                            </button>
+
+                        </div>
+                    </div>
+                </div>
+
             </div>
+
 
             {/* EDIT USER MODAL */}
             {selectedUser && (

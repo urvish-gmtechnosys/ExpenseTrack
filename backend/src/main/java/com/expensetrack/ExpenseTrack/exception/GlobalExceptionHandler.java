@@ -137,21 +137,21 @@ public class GlobalExceptionHandler {
                 ));
     }
 
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnexpectedException(
-            Exception ex) {
-
-        log.error(
-                "Unexpected application exception: {} - {}",
-                ex.getClass().getSimpleName(),
-                ex.getMessage()
-        );
-
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ApiResponse<>(
-                        false,
-                        "Something went wrong",
-                        null
-                ));
-    }
+//    @ExceptionHandler(Exception.class)
+//    public ResponseEntity<ApiResponse<Void>> handleUnexpectedException(
+//            Exception ex) {
+//
+//        log.error(
+//                "Unexpected application exception: {} - {}",
+//                ex.getClass().getSimpleName(),
+//                ex.getMessage()
+//        );
+//
+//        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+//                .body(new ApiResponse<>(
+//                        false,
+//                        "Something went wrong",
+//                        null
+//                ));
+//    }
 }

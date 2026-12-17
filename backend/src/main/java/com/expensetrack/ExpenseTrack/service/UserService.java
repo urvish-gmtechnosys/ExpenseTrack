@@ -2,11 +2,18 @@ package com.expensetrack.ExpenseTrack.service;
 
 import com.expensetrack.ExpenseTrack.dto.request.UpdateUserRequest;
 import com.expensetrack.ExpenseTrack.dto.response.UserResponse;
+import com.expensetrack.ExpenseTrack.enums.Role;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.util.List;
 
 public interface UserService {
 
-    List<UserResponse> getAllUsers();
+    Page<UserResponse> getAllUsers(
+            String email,
+            Role role,
+            Pageable pageable);
 
     void deleteUser(Long adminId, Long userId);
 

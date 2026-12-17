@@ -259,7 +259,6 @@ public class ExpenseServiceImpl implements ExpenseService {
 
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        System.out.println(keyword +" === " +fromDate +" === "+ toDate);
 
         // Validate date range
         if (fromDate != null && toDate != null

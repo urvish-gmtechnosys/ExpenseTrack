@@ -2,10 +2,21 @@ import api from "./api";
 
 const adminService = {
 
-    getAllUsers: async () => {
-        const response = await api.get("/admin/users");
-        return response.data;
-    },
+    // getAllUsers: async () => {
+    //     const response = await api.get("/admin/users");
+
+    //     return response.data;
+    // },
+
+    exportUsers: (params) =>
+        api.get("/admin/users/export", {
+            params,
+            responseType: "blob"
+        }),
+
+    getAllUsers: (params = {}) =>
+        api.get("/admin/users", { params }),
+
 
     updateUser: async (userId, userData) => {
         const response = await api.put(
