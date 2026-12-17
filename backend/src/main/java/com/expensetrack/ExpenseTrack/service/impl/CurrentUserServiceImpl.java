@@ -5,6 +5,8 @@ import com.expensetrack.ExpenseTrack.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -16,17 +18,26 @@ public class CurrentUserServiceImpl {
 
     public Long getCurrentUserId() {
 
-        String email = SecurityContextHolder
+        Authentication authentication = SecurityContextHolder
                 .getContext()
-                .getAuthentication()
-                .getName();
+                .getAuthentication();
 
-        User user = userRepository.findByEmailIgnoreCase(email)
+        if (authentication == null ||
+                !authentication.isAuthenticated() ||
+                authentication instanceof AnonymousAuthenticationToken) {
+            throw new RuntimeException("User is not authenticated");
+        }
+
+        String email = authentication.getName();
+
+        User user = userRepository
+                .findByEmailIgnoreCaseAndIsDeletedFalse(email)
                 .orElseThrow(() ->
-                        new RuntimeException("Authenticated user not found")
+                        new RuntimeException("Authenticated user not found: " + email)
                 );
 
         return user.getId();
+
     }
 
 }

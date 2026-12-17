@@ -124,6 +124,19 @@ public class GlobalExceptionHandler {
                 ));
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<?> handleBadRequest(
+            IllegalArgumentException exception
+    ) {
+
+        return ResponseEntity
+                .badRequest()
+                .body(Map.of(
+                        "message",
+                        exception.getMessage()
+                ));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleUnexpectedException(
             Exception ex) {

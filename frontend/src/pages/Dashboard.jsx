@@ -1,5 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { useCallback, useEffect, useState } from "react";
 import {
+    FileChartColumn,
+    FileText,
+    FileSpreadsheet,
+    FileCode,
+    Download,
+    CalendarRange,
+    IndianRupee,
+    Filter,
+    RefreshCw,
+    CheckCircle2,
+    Clock,
     LayoutDashboard,
     Receipt,
     Tags,
@@ -14,15 +26,18 @@ import {
     LogOut,
     CalendarDays,
     ArrowUpRight,
-    RefreshCw,
+    ChevronLeft,
+    ChevronRight,
 } from "lucide-react";
 
-import handleApiError from '../utils/handleApiError'
-
+import handleApiError from "../utils/handleApiError";
 import { useAuth } from "../context/AuthContext";
 import expenseService from "../services/expenseService";
 import categoryService from "../services/categoryService";
 import toast from "react-hot-toast";
+import reportService from "../services/reportService";
+
+
 
 const initialExpense = {
     title: "",
@@ -36,7 +51,11 @@ const initialCategory = {
     name: "",
 };
 
-const unwrap = (response) => response?.data ?? response;
+// Handles both Axios responses and ApiResponse<T> wrappers.
+const unwrap = (response) => {
+    const body = response?.data ?? response;
+    return body?.data ?? body;
+};
 
 const formatAmount = (amount) =>
     `₹${Number(amount ?? 0).toLocaleString("en-IN", {
@@ -49,7 +68,21 @@ const navigation = [
     { id: "expenses", label: "Expenses", icon: Receipt },
     { id: "categories", label: "Categories", icon: Tags },
     { id: "analytics", label: "Analytics", icon: ChartPie },
+    { id: "reports", label: "Reports", icon: FileChartColumn }
 ];
+
+
+const parseDate = (dateString) => {
+    if (!dateString) return null;
+
+    const [day, month, year] = dateString.split("-");
+
+    return new Date(
+        Number(year),
+        Number(month) - 1,
+        Number(day)
+    );
+};
 
 const Dashboard = () => {
     const { user, logout } = useAuth();
@@ -57,20 +90,150 @@ const Dashboard = () => {
     const [activeTab, setActiveTab] = useState("overview");
     const [mobileMenu, setMobileMenu] = useState(false);
 
+    // Dashboard data
     const [expenses, setExpenses] = useState([]);
+    const [totalExpenseCount, setTotalExpenseCount] = useState(0);
     const [categories, setCategories] = useState([]);
     const [summary, setSummary] = useState(null);
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
+    // Analytics
     const [month, setMonth] = useState(
         new Date().toISOString().slice(0, 7)
     );
 
+    // Expense pagination
+    const [expensePage, setExpensePage] = useState({
+        content: [],
+        number: 0,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
+        first: true,
+        last: true,
+    });
+
+    const [expensePageNumber, setExpensePageNumber] = useState(0);
+    const [expensePageSize, setExpensePageSize] = useState(10);
+    const [expenseListLoading, setExpenseListLoading] = useState(false);
+
+    // Expense filters
     const [search, setSearch] = useState("");
     const [filterCategory, setFilterCategory] = useState("");
 
+    const [debouncedSearch, setDebouncedSearch] = useState("");
+
+    const [fromDate, setFromDate] = useState("");
+    const [toDate, setToDate] = useState("");
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(search.trim());
+        }, 300);
+
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    // REPORT STATES
+
+    const [reportPeriod, setReportPeriod] = useState("THIS_MONTH");
+
+    const [reportFromDate, setReportFromDate] = useState("");
+    const [reportToDate, setReportToDate] = useState("");
+
+    const [selectedMonths, setSelectedMonths] = useState([]);
+    const [monthToAdd, setMonthToAdd] = useState("");
+
+    const [reportCategories, setReportCategories] = useState([]);
+
+    const [minAmount, setMinAmount] = useState("");
+    const [maxAmount, setMaxAmount] = useState("");
+
+    const [reportFormat, setReportFormat] = useState("PDF");
+
+    const [reportLoading, setReportLoading] = useState(false);
+
+    const [reportError, setReportError] = useState("");
+    const [reportSuccess, setReportSuccess] = useState("");
+
+    const handleReportFromDateChange = (value) => {
+        setReportFromDate(value);
+
+        if (reportToDate && reportToDate <= value) {
+            setReportToDate("");
+        }
+
+        setReportError("");
+    };
+
+    const handleReportToDateChange = (value) => {
+        if (reportFromDate && value <= reportFromDate) {
+            setReportError("To date must be greater than From date.");
+            return;
+        }
+
+        setReportToDate(value);
+        setReportError("");
+    };
+
+    const addReportMonth = () => {
+        if (!monthToAdd) return;
+
+        if (selectedMonths.includes(monthToAdd)) {
+            setReportError("This month is already selected.");
+            return;
+        }
+
+        setSelectedMonths((previous) =>
+            [...previous, monthToAdd].sort()
+        );
+
+        setMonthToAdd("");
+        setReportError("");
+    };
+
+    const removeReportMonth = (month) => {
+        setSelectedMonths((previous) =>
+            previous.filter((item) => item !== month)
+        );
+    };
+
+
+    const handleReportCategoryChange = (categoryId) => {
+        const id = Number(categoryId);
+
+        if (!id) return;
+
+        setReportCategories((previous) =>
+            previous.includes(id)
+                ? previous.filter((item) => item !== id)
+                : [...previous, id]
+        );
+    };
+
+    const resetReportFilters = () => {
+        setReportPeriod("THIS_MONTH");
+
+        setReportFromDate("");
+        setReportToDate("");
+
+        setSelectedMonths([]);
+        setMonthToAdd("");
+
+        setReportCategories([]);
+
+        setMinAmount("");
+        setMaxAmount("");
+
+        setReportFormat("PDF");
+
+        setReportError("");
+        setReportSuccess("");
+    };
+
+    // Modals
     const [expenseFormOpen, setExpenseFormOpen] = useState(false);
     const [categoryFormOpen, setCategoryFormOpen] = useState(false);
 
@@ -80,22 +243,193 @@ const Dashboard = () => {
     const [expenseForm, setExpenseForm] = useState(initialExpense);
     const [categoryForm, setCategoryForm] = useState(initialCategory);
 
-    // Fetch all dashboard data
+    const generateExpenseReport = async () => {
+        try {
+            setReportError("");
+            setReportSuccess("");
+
+            // Validate custom date range
+            if (reportPeriod === "CUSTOM_RANGE") {
+                if (!reportFromDate || !reportToDate) {
+                    setReportError(
+                        "Please select both From Date and To Date."
+                    );
+                    return;
+                }
+
+                if (reportToDate <= reportFromDate) {
+                    setReportError(
+                        "To Date must be greater than From Date."
+                    );
+                    return;
+                }
+            }
+
+            // Validate selected months
+            if (
+                reportPeriod === "SELECTED_MONTHS" &&
+                selectedMonths.length === 0
+            ) {
+                setReportError(
+                    "Please select at least one month."
+                );
+                return;
+            }
+
+            // Validate amount range
+            const min = minAmount === "" ? null : Number(minAmount);
+            const max = maxAmount === "" ? null : Number(maxAmount);
+
+            if (
+                (min !== null && (!Number.isFinite(min) || min < 0)) ||
+                (max !== null && (!Number.isFinite(max) || max < 0))
+            ) {
+                setReportError("Please enter valid amounts.");
+                return;
+            }
+
+            if (
+                min !== null &&
+                max !== null &&
+                min > max
+            ) {
+                setReportError(
+                    "Minimum amount cannot exceed maximum amount."
+                );
+                return;
+            }
+
+            setReportLoading(true);
+
+            // Prepare request matching ExpenseReportRequest DTO
+            const payload = {
+                period: reportPeriod,
+
+                fromDate:
+                    reportPeriod === "CUSTOM_RANGE"
+                        ? reportFromDate
+                        : null,
+
+                toDate:
+                    reportPeriod === "CUSTOM_RANGE"
+                        ? reportToDate
+                        : null,
+
+                selectedMonths:
+                    reportPeriod === "SELECTED_MONTHS"
+                        ? selectedMonths
+                        : [],
+
+                categoryIds: reportCategories,
+
+                minAmount: min,
+                maxAmount: max,
+
+                format: reportFormat,
+            };
+
+            // Request generated file from backend
+            // const response = await api.post(
+            //     "/api/expenses/reports/export",
+            //     payload,
+            //     {
+            //         responseType: "blob",
+            //     }
+            // );
+
+            const response = await reportService.exportReport(payload);
+
+            // Create browser downloadable file
+            const blob = new Blob(
+                [response.data],
+                {
+                    type: response.headers["content-type"] ||
+                        "application/octet-stream",
+                }
+            );
+
+            const downloadUrl = window.URL.createObjectURL(blob);
+
+            const link = document.createElement("a");
+
+            link.href = downloadUrl;
+
+            // Use filename from backend when available
+            const disposition =
+                response.headers["content-disposition"] || "";
+
+            const filenameMatch = disposition.match(
+                /filename="?([^";]+)"?/i
+            );
+
+            const extension = reportFormat.toLowerCase();
+
+            link.download =
+                filenameMatch?.[1] ||
+                `Expense_Report_${new Date()
+                    .toISOString()
+                    .slice(0, 10)}.${extension}`;
+
+            document.body.appendChild(link);
+
+            link.click();
+
+            document.body.removeChild(link);
+
+            window.URL.revokeObjectURL(downloadUrl);
+
+            setReportSuccess(
+                `${reportFormat} report generated and downloaded successfully.`
+            );
+
+        } catch (error) {
+            let message = "Unable to generate expense report.";
+
+            // Axios receives error responses as Blob too
+            if (error.response?.data instanceof Blob) {
+                try {
+                    const errorData = JSON.parse(
+                        await error.response.data.text()
+                    );
+
+                    message = errorData.message || message;
+                } catch {
+                    // Keep fallback message
+                }
+            } else {
+                message =
+                    error.response?.data?.message ||
+                    error.message ||
+                    message;
+            }
+
+            setReportError(message);
+
+        } finally {
+            setReportLoading(false);
+        }
+    };
+
+    // Fetch overview, categories and analytics data.
+    // Only the latest 5 expenses are needed for the overview.
     const fetchDashboardData = useCallback(async () => {
         try {
             setLoading(true);
 
-            const [expenseResponse, categoryResponse, summaryResponse] =
-                await Promise.all([
-                    expenseService.getAll({
-                        page: 0,
-                        size: 100,
-                        sortBy: "expenseDate",
-                        direction: "desc",
-                    }),
-                    categoryService.getAll(),
-                    expenseService.getSummary(month),
-                ]);
+            const [
+                expenseResponse,
+                categoryResponse,
+                summaryResponse,
+            ] = await Promise.all([
+                expenseService.getAll({
+                    page: 0,
+                    size: 5,
+                    sortBy: "expenseDate",
+                    direction: "desc",
+                }),
+                categoryService.getAll(),
+                expenseService.getSummary(month),
+            ]);
 
             const expenseData = unwrap(expenseResponse);
             const categoryData = unwrap(categoryResponse);
@@ -107,6 +441,11 @@ const Dashboard = () => {
                     : expenseData?.content ?? []
             );
 
+            setTotalExpenseCount(
+                expenseData?.totalElements ??
+                (Array.isArray(expenseData) ? expenseData.length : 0)
+            );
+
             setCategories(
                 Array.isArray(categoryData)
                     ? categoryData
@@ -115,10 +454,7 @@ const Dashboard = () => {
 
             setSummary(summaryData?.success === false ? null : summaryData);
         } catch (error) {
-            toast.error(
-                error.response?.data?.message ||
-                "Unable to load dashboard data"
-            );
+            handleApiError(error, "Unable to load dashboard data");
         } finally {
             setLoading(false);
         }
@@ -128,21 +464,102 @@ const Dashboard = () => {
         fetchDashboardData();
     }, [fetchDashboardData]);
 
-    // Filter expenses
-    const filteredExpenses = useMemo(() => {
-        return expenses.filter((expense) => {
-            const matchesSearch = expense.title
-                ?.toLowerCase()
-                .includes(search.toLowerCase());
+    // Fetch one page of expenses from Spring Boot.
+    const fetchExpensePage = useCallback(async () => {
+        try {
+            setExpenseListLoading(true);
 
-            const matchesCategory =
-                !filterCategory ||
-                String(expense.categoryId ?? expense.category?.id) ===
-                String(filterCategory);
+            const response = await expenseService.getAll({
+                page: expensePageNumber,
+                size: expensePageSize,
 
-            return matchesSearch && matchesCategory;
-        });
-    }, [expenses, search, filterCategory]);
+                // Existing filters
+                categoryId: filterCategory || undefined,
+                search: debouncedSearch || undefined,
+
+                // Date filters
+                fromDate: fromDate || undefined,
+                toDate: toDate || undefined,
+
+                // Sorting
+                sortBy: "expenseDate",
+                direction: "desc",
+            });
+
+            const pageData = unwrap(response);
+
+            const content = Array.isArray(pageData)
+                ? pageData
+                : pageData?.content ?? [];
+
+            const totalElements =
+                pageData?.totalElements ?? content.length;
+
+            const totalPages =
+                pageData?.totalPages ??
+                Math.ceil(totalElements / expensePageSize);
+
+            // Handle deleting the last item on a page
+            if (
+                content.length === 0 &&
+                expensePageNumber > 0 &&
+                totalElements > 0
+            ) {
+                setExpensePageNumber((previous) => previous - 1);
+                return;
+            }
+
+            setExpensePage({
+                content,
+                number: pageData?.number ?? expensePageNumber,
+                size: pageData?.size ?? expensePageSize,
+                totalElements,
+                totalPages,
+                first: pageData?.first ?? expensePageNumber === 0,
+                last:
+                    pageData?.last ??
+                    expensePageNumber >= totalPages - 1,
+            });
+
+        } catch (error) {
+            handleApiError(error, "Unable to load expenses");
+        } finally {
+            setExpenseListLoading(false);
+        }
+    }, [
+        expensePageNumber,
+        expensePageSize,
+        filterCategory,
+        debouncedSearch,
+        fromDate,
+        toDate,
+    ]);
+
+    useEffect(() => {
+        setExpensePageNumber(0);
+    }, [
+        debouncedSearch,
+        filterCategory,
+        fromDate,
+        toDate,
+    ]);
+
+    // Fetch expense pages only when the Expenses tab is active.
+    useEffect(() => {
+        if (activeTab === "expenses") {
+            fetchExpensePage();
+        }
+    }, [activeTab, fetchExpensePage]);
+
+    // Reset to page zero whenever the filters change.
+    useEffect(() => {
+        setExpensePageNumber(0);
+    }, [
+        debouncedSearch,
+        filterCategory,
+        fromDate,
+        toDate,
+    ]);
 
     // Expense form
     const openExpenseForm = async (id = null) => {
@@ -157,12 +574,14 @@ const Dashboard = () => {
                     expenseDate: expense.expenseDate ?? "",
                     description: expense.description ?? "",
                     categoryId:
-                        expense.categoryId ?? expense.category?.id ?? "",
+                        expense.categoryId ??
+                        expense.category?.id ??
+                        "",
                 });
 
                 setEditingExpenseId(id);
-            } catch {
-                toast.error("Unable to load expense");
+            } catch (error) {
+                handleApiError(error, "Unable to load expense");
                 return;
             }
         } else {
@@ -172,40 +591,6 @@ const Dashboard = () => {
 
         setExpenseFormOpen(true);
     };
-
-    // const handleExpenseSubmit = async (event) => {
-    //     event.preventDefault();
-
-    //     try {
-    //         setSaving(true);
-
-    //         const payload = {
-    //             ...expenseForm,
-    //             amount: Number(expenseForm.amount),
-    //             categoryId: Number(expenseForm.categoryId),
-    //         };
-
-    //         if (editingExpenseId) {
-    //             await expenseService.update(editingExpenseId, payload);
-    //             toast.success("Expense updated successfully");
-    //         } else {
-    //             await expenseService.create(payload);
-    //             toast.success("Expense added successfully");
-    //         }
-
-    //         setExpenseFormOpen(false);
-    //         setExpenseForm(initialExpense);
-    //         setEditingExpenseId(null);
-
-    //         await fetchDashboardData();
-    //     } catch (error) {
-    //         toast.error(
-    //             error.response?.data?.message || "Unable to save expense"
-    //         );
-    //     } finally {
-    //         setSaving(false);
-    //     }
-    // };
 
     const handleExpenseSubmit = async (event) => {
         event.preventDefault();
@@ -225,6 +610,9 @@ const Dashboard = () => {
             } else {
                 await expenseService.create(payload);
                 toast.success("Expense added successfully");
+
+                // Show the first page after creating an expense.
+                setExpensePageNumber(0);
             }
 
             setExpenseFormOpen(false);
@@ -233,29 +621,15 @@ const Dashboard = () => {
 
             await fetchDashboardData();
 
+            if (activeTab === "expenses") {
+                await fetchExpensePage();
+            }
         } catch (error) {
             handleApiError(error, "Unable to save expense");
-
         } finally {
             setSaving(false);
         }
     };
-
-
-    // const handleExpenseDelete = async (id) => {
-    //     if (!window.confirm("Are you sure you want to delete this expense?")) {
-    //         return;
-    //     }
-
-    //     try {
-    //         await expenseService.delete(id);
-    //         toast.success("Expense deleted");
-    //         await fetchDashboardData();
-    //     } catch {
-    //         toast.error("Unable to delete expense");
-    //     }
-    // };
-
 
     const handleExpenseDelete = async (id) => {
         if (!window.confirm("Are you sure you want to delete this expense?")) {
@@ -264,14 +638,18 @@ const Dashboard = () => {
 
         try {
             await expenseService.delete(id);
+
             toast.success("Expense deleted");
+
             await fetchDashboardData();
 
+            if (activeTab === "expenses") {
+                await fetchExpensePage();
+            }
         } catch (error) {
             handleApiError(error, "Unable to delete expense");
         }
     };
-
 
     // Category form
     const openCategoryForm = (category = null) => {
@@ -308,31 +686,16 @@ const Dashboard = () => {
             setEditingCategoryId(null);
 
             await fetchDashboardData();
+
+            if (activeTab === "expenses") {
+                await fetchExpensePage();
+            }
         } catch (error) {
-            toast.error(
-                error.response?.data?.message || "Unable to save category"
-            );
+            handleApiError(error, "Unable to save category");
         } finally {
             setSaving(false);
         }
     };
-
-    // const handleCategoryDelete = async (id) => {
-    //     if (!window.confirm("Are you sure you want to delete this category?")) {
-    //         return;
-    //     }
-
-    //     try {
-    //         await categoryService.delete(id);
-    //         toast.success("Category deleted");
-    //         await fetchDashboardData();
-    //     } catch (error) {
-    //         toast.error(
-    //             error.response?.data?.message ||
-    //             "Unable to delete category. It may contain expenses."
-    //         );
-    //     }
-    // };
 
     const handleCategoryDelete = async (id) => {
         if (!window.confirm("Are you sure you want to delete this category?")) {
@@ -341,9 +704,14 @@ const Dashboard = () => {
 
         try {
             await categoryService.delete(id);
+
             toast.success("Category deleted");
+
             await fetchDashboardData();
 
+            if (activeTab === "expenses") {
+                await fetchExpensePage();
+            }
         } catch (error) {
             handleApiError(
                 error,
@@ -357,6 +725,11 @@ const Dashboard = () => {
         setMobileMenu(false);
     };
 
+    const handlePageSizeChange = (event) => {
+        setExpensePageSize(Number(event.target.value));
+        setExpensePageNumber(0);
+    };
+
     const totalSpent = Number(summary?.totalSpent ?? 0);
     const breakdown = summary?.categoryBreakdown ?? [];
 
@@ -367,6 +740,16 @@ const Dashboard = () => {
         year: "numeric",
     });
 
+    const startItem =
+        expensePage.totalElements === 0
+            ? 0
+            : expensePage.number * expensePage.size + 1;
+
+    const endItem = Math.min(
+        (expensePage.number + 1) * expensePage.size,
+        expensePage.totalElements
+    );
+
     // Reusable expense table
     const ExpenseTable = ({ items }) => (
         <div className="overflow-x-auto">
@@ -376,8 +759,12 @@ const Dashboard = () => {
                         <th className="px-5 py-4 font-semibold">Expense</th>
                         <th className="px-5 py-4 font-semibold">Category</th>
                         <th className="px-5 py-4 font-semibold">Date</th>
-                        <th className="px-5 py-4 text-right font-semibold">Amount</th>
-                        <th className="px-5 py-4 text-right font-semibold">Actions</th>
+                        <th className="px-5 py-4 text-right font-semibold">
+                            Amount
+                        </th>
+                        <th className="px-5 py-4 text-right font-semibold">
+                            Actions
+                        </th>
                     </tr>
                 </thead>
 
@@ -391,6 +778,7 @@ const Dashboard = () => {
                                 <p className="font-semibold text-slate-800">
                                     {expense.title}
                                 </p>
+
                                 {expense.description && (
                                     <p className="mt-1 max-w-48 truncate text-xs text-slate-400">
                                         {expense.description}
@@ -403,7 +791,8 @@ const Dashboard = () => {
                                     expense.category?.name ??
                                     categories.find(
                                         (category) =>
-                                            category.id === expense.categoryId
+                                            String(category.id) ===
+                                            String(expense.categoryId)
                                     )?.name ??
                                     "-"}
                             </td>
@@ -419,7 +808,9 @@ const Dashboard = () => {
                             <td className="px-5 py-4">
                                 <div className="flex justify-end gap-2">
                                     <button
-                                        onClick={() => openExpenseForm(expense.id)}
+                                        onClick={() =>
+                                            openExpenseForm(expense.id)
+                                        }
                                         title="Edit expense"
                                         className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-50"
                                     >
@@ -427,7 +818,9 @@ const Dashboard = () => {
                                     </button>
 
                                     <button
-                                        onClick={() => handleExpenseDelete(expense.id)}
+                                        onClick={() =>
+                                            handleExpenseDelete(expense.id)
+                                        }
                                         title="Delete expense"
                                         className="rounded-lg p-2 text-red-500 hover:bg-red-50"
                                     >
@@ -442,7 +835,10 @@ const Dashboard = () => {
 
             {items.length === 0 && (
                 <div className="p-10 text-center">
-                    <Receipt className="mx-auto mb-3 text-slate-300" size={35} />
+                    <Receipt
+                        className="mx-auto mb-3 text-slate-300"
+                        size={35}
+                    />
                     <p className="font-medium text-slate-600">
                         No expenses found
                     </p>
@@ -453,6 +849,110 @@ const Dashboard = () => {
             )}
         </div>
     );
+
+    // Pagination controls
+    const ExpensePagination = () => (
+        <div className="flex flex-col justify-between gap-4 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500">
+                <span>
+                    Showing{" "}
+                    <strong className="text-slate-800">{startItem}</strong>
+                    {" - "}
+                    <strong className="text-slate-800">{endItem}</strong>
+                    {" of "}
+                    <strong className="text-slate-800">
+                        {expensePage.totalElements}
+                    </strong>
+                    {" expenses"}
+                </span>
+
+                <div className="flex items-center gap-2">
+                    <label htmlFor="expensePageSize">
+                        Rows:
+                    </label>
+
+                    <select
+                        id="expensePageSize"
+                        value={expensePageSize}
+                        onChange={handlePageSizeChange}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 outline-none focus:border-indigo-500"
+                    >
+                        <option value={10}>10</option>
+                        <option value={20}>20</option>
+                        <option value={50}>50</option>
+                        <option value={100}>100</option>
+                    </select>
+                </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+                <button
+                    type="button"
+                    disabled={expensePage.first || expenseListLoading}
+                    onClick={() =>
+                        setExpensePageNumber((previous) =>
+                            Math.max(0, previous - 1)
+                        )
+                    }
+                    className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                    <ChevronLeft size={16} />
+                    Previous
+                </button>
+
+                <span className="px-2 text-sm text-slate-500">
+                    Page {expensePage.totalPages === 0 ? 0 : expensePage.number + 1}
+                    {" of "}
+                    {expensePage.totalPages}
+                </span>
+
+                <button
+                    type="button"
+                    disabled={expensePage.last || expenseListLoading}
+                    onClick={() =>
+                        setExpensePageNumber((previous) => previous + 1)
+                    }
+                    className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                    Next
+                    <ChevronRight size={16} />
+                </button>
+            </div>
+        </div>
+    );
+
+    const handleFromDateChange = (value) => {
+        setFromDate(value);
+
+        // Clear To Date if it is not greater than From Date
+        if (toDate && toDate <= value) {
+            setToDate("");
+        }
+    };
+
+    const handleToDateChange = (value) => {
+        // To Date must be greater than From Date
+        if (fromDate && value <= fromDate) {
+            return;
+        }
+
+        setToDate(value);
+    };
+
+    const filteredExpenses = expenses.filter((expense) => {
+        const expenseDate = parseDate(expense.date);
+
+        if (!expenseDate) return false;
+
+        const from = parseDate(fromDate);
+        const to = parseDate(toDate);
+
+        if (from && expenseDate < from) return false;
+
+        if (to && expenseDate > to) return false;
+
+        return true;
+    });
 
     return (
         <div className="min-h-screen bg-[#F6F7FB] text-slate-800">
@@ -479,13 +979,16 @@ const Dashboard = () => {
 
                 {/* Sidebar */}
                 <aside
-                    className={`${mobileMenu ? "fixed inset-0 top-[57px] z-20 block" : "hidden"
+                    className={`${mobileMenu
+                        ? "fixed inset-0 top-[57px] z-20 block"
+                        : "hidden"
                         } w-64 shrink-0 border-r border-slate-200 bg-white p-5 lg:sticky lg:top-0 lg:block lg:h-screen`}
                 >
                     <div className="mb-10 hidden items-center gap-3 lg:flex">
                         <div className="rounded-xl bg-indigo-600 p-2.5 text-white">
                             <Wallet size={21} />
                         </div>
+
                         <div>
                             <h1 className="text-lg font-extrabold tracking-tight">
                                 ExpenseTrack
@@ -516,6 +1019,7 @@ const Dashboard = () => {
                                 >
                                     <Icon size={19} />
                                     {item.label}
+
                                     {active && (
                                         <span className="ml-auto h-2 w-2 rounded-full bg-indigo-600" />
                                     )}
@@ -527,8 +1031,11 @@ const Dashboard = () => {
                     <div className="absolute bottom-5 left-5 right-5 hidden border-t border-slate-100 pt-5 lg:block">
                         <div className="mb-4 flex items-center gap-3">
                             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700">
-                                {(user?.fullName ?? "U").charAt(0).toUpperCase()}
+                                {(user?.fullName ?? "U")
+                                    .charAt(0)
+                                    .toUpperCase()}
                             </div>
+
                             <div className="min-w-0">
                                 <p className="truncate text-sm font-semibold">
                                     {user?.fullName ?? "User"}
@@ -563,22 +1070,33 @@ const Dashboard = () => {
                     {/* Page heading */}
                     <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                         <div>
-                            <p className="mb-1 text-sm text-slate-400">{today}</p>
+                            <p className="mb-1 text-sm text-slate-400">
+                                {today}
+                            </p>
+
                             <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                                 {activeTab === "overview" && "Dashboard"}
                                 {activeTab === "expenses" && "Your Expenses"}
                                 {activeTab === "categories" && "Categories"}
-                                {activeTab === "analytics" && "Monthly Analytics"}
+                                {activeTab === "analytics" && "Analytics"}
+                                {activeTab === "reports" && "Reports"}
                             </h2>
+
                             <p className="mt-1 text-sm text-slate-500">
-                                Welcome back, {user?.fullName?.split(" ")[0] ?? "User"}.
+                                Welcome back,{" "}
+                                {user?.fullName?.split(" ")[0] ?? "User"}.
                                 Here's your financial overview.
                             </p>
                         </div>
 
                         <div className="flex flex-wrap gap-2">
                             <button
-                                onClick={fetchDashboardData}
+                                onClick={async () => {
+                                    await fetchDashboardData();
+                                    if (activeTab === "expenses") {
+                                        await fetchExpensePage();
+                                    }
+                                }}
                                 className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium hover:bg-slate-50"
                             >
                                 <RefreshCw size={16} />
@@ -620,9 +1138,11 @@ const Dashboard = () => {
                                                 </span>
                                                 <Wallet size={22} />
                                             </div>
+
                                             <h3 className="mt-5 text-3xl font-extrabold">
                                                 {formatAmount(totalSpent)}
                                             </h3>
+
                                             <p className="mt-2 text-xs text-indigo-100">
                                                 Monthly spending overview
                                             </p>
@@ -635,11 +1155,13 @@ const Dashboard = () => {
                                                 </span>
                                                 <Receipt className="text-indigo-600" size={22} />
                                             </div>
+
                                             <h3 className="mt-5 text-3xl font-extrabold text-slate-900">
-                                                {expenses.length}
+                                                {totalExpenseCount}
                                             </h3>
+
                                             <p className="mt-2 text-xs text-slate-400">
-                                                Loaded transactions
+                                                All your recorded expenses
                                             </p>
                                         </div>
 
@@ -650,9 +1172,11 @@ const Dashboard = () => {
                                                 </span>
                                                 <Tags className="text-indigo-600" size={22} />
                                             </div>
+
                                             <h3 className="mt-5 text-3xl font-extrabold text-slate-900">
                                                 {categories.length}
                                             </h3>
+
                                             <p className="mt-2 text-xs text-slate-400">
                                                 Available spending categories
                                             </p>
@@ -672,6 +1196,7 @@ const Dashboard = () => {
                                                         Your latest transactions
                                                     </p>
                                                 </div>
+
                                                 <button
                                                     onClick={() => changeTab("expenses")}
                                                     className="flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
@@ -679,7 +1204,8 @@ const Dashboard = () => {
                                                     View all <ArrowUpRight size={14} />
                                                 </button>
                                             </div>
-                                            <ExpenseTable items={expenses.slice(0, 5)} />
+
+                                            <ExpenseTable items={expenses} />
                                         </section>
 
                                         {/* Category spending */}
@@ -711,12 +1237,14 @@ const Dashboard = () => {
                                                                         {formatAmount(item.totalSpent)}
                                                                     </span>
                                                                 </div>
+
                                                                 <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
                                                                     <div
                                                                         className="h-full rounded-full bg-indigo-600 transition-all duration-700"
                                                                         style={{ width: `${percent}%` }}
                                                                     />
                                                                 </div>
+
                                                                 <p className="mt-1 text-right text-[11px] text-slate-400">
                                                                     {percent.toFixed(1)}%
                                                                 </p>
@@ -742,6 +1270,7 @@ const Dashboard = () => {
                                                     Keep your expenses organized and your categories updated.
                                                 </p>
                                             </div>
+
                                             <button
                                                 onClick={() => changeTab("categories")}
                                                 className="rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
@@ -766,33 +1295,131 @@ const Dashboard = () => {
                                             </p>
                                         </div>
 
-                                        <div className="flex flex-col gap-2 sm:flex-row">
+                                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+
+                                            {/* SEARCH */}
                                             <div className="flex items-center gap-2 rounded-xl border border-slate-200 px-3">
                                                 <Search size={17} className="text-slate-400" />
+
                                                 <input
                                                     value={search}
-                                                    onChange={(e) => setSearch(e.target.value)}
+                                                    onChange={(event) =>
+                                                        setSearch(event.target.value)
+                                                    }
                                                     placeholder="Search expenses..."
                                                     className="w-full py-2.5 text-sm outline-none sm:w-44"
                                                 />
                                             </div>
 
+                                            {/* FROM DATE */}
+                                            <div className="flex items-center gap-2 rounded-xl border border-slate-200 px-3">
+                                                <span className="whitespace-nowrap text-xs text-slate-400">
+                                                    From
+                                                </span>
+
+                                                <input
+                                                    type="date"
+                                                    value={fromDate ? fromDate.split("-").reverse().join("-") : ""}
+                                                    max={toDate ? toDate.split("-").reverse().join("-") : undefined}
+                                                    onChange={(event) => {
+                                                        const value = event.target.value;
+
+                                                        if (!value) {
+                                                            setFromDate("");
+                                                            return;
+                                                        }
+
+                                                        const [year, month, day] = value.split("-");
+
+                                                        handleFromDateChange(`${day}-${month}-${year}`);
+                                                    }}
+                                                    className="w-full py-2.5 text-sm outline-none sm:w-36"
+                                                />
+                                            </div>
+
+                                            {/* TO DATE */}
+                                            <div className="flex items-center gap-2 rounded-xl border border-slate-200 px-3">
+                                                <span className="whitespace-nowrap text-xs text-slate-400">
+                                                    To
+                                                </span>
+
+                                                <input
+                                                    type="date"
+                                                    value={toDate ? toDate.split("-").reverse().join("-") : ""}
+                                                    min={fromDate ? fromDate.split("-").reverse().join("-") : undefined}
+                                                    onChange={(event) => {
+                                                        const value = event.target.value;
+
+                                                        if (!value) {
+                                                            setToDate("");
+                                                            return;
+                                                        }
+
+                                                        const [year, month, day] = value.split("-");
+
+                                                        handleToDateChange(`${day}-${month}-${year}`);
+                                                    }}
+                                                    className="w-full py-2.5 text-sm outline-none sm:w-36"
+                                                />
+                                            </div>
+
+                                            {/* CATEGORY */}
                                             <select
                                                 value={filterCategory}
-                                                onChange={(e) => setFilterCategory(e.target.value)}
+                                                onChange={(event) =>
+                                                    setFilterCategory(event.target.value)
+                                                }
                                                 className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none"
                                             >
                                                 <option value="">All categories</option>
+
                                                 {categories.map((category) => (
-                                                    <option key={category.id} value={category.id}>
+                                                    <option
+                                                        key={category.id}
+                                                        value={category.id}
+                                                    >
                                                         {category.name}
                                                     </option>
                                                 ))}
                                             </select>
+
+                                            {/* CLEAR BTN */}
+                                            <button
+                                                onClick={() => {
+                                                    setFromDate("");
+                                                    setToDate("");
+                                                    setSearch("");
+                                                    setFilterCategory("");
+                                                }}
+                                                className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-50"
+                                            >
+                                                Clear
+                                            </button>
+
                                         </div>
                                     </div>
 
-                                    <ExpenseTable items={filteredExpenses} />
+                                    {expenseListLoading ? (
+                                        <div className="flex min-h-64 items-center justify-center">
+                                            <div className="text-center">
+                                                <RefreshCw
+                                                    className="mx-auto mb-3 animate-spin text-indigo-600"
+                                                    size={28}
+                                                />
+                                                <p className="text-sm text-slate-500">
+                                                    Loading expenses...
+                                                </p>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <ExpenseTable
+                                                items={expensePage.content}
+                                            />
+
+                                            <ExpensePagination />
+                                        </>
+                                    )}
                                 </section>
                             )}
 
@@ -828,16 +1455,22 @@ const Dashboard = () => {
                                                     <div className="rounded-xl bg-indigo-50 p-3 text-indigo-600">
                                                         <Tags size={21} />
                                                     </div>
+
                                                     <div className="flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
                                                         <button
-                                                            onClick={() => openCategoryForm(category)}
+                                                            onClick={() =>
+                                                                openCategoryForm(category)
+                                                            }
                                                             className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-50"
                                                             aria-label="Edit category"
                                                         >
                                                             <Pencil size={16} />
                                                         </button>
+
                                                         <button
-                                                            onClick={() => handleCategoryDelete(category.id)}
+                                                            onClick={() =>
+                                                                handleCategoryDelete(category.id)
+                                                            }
                                                             className="rounded-lg p-2 text-red-500 hover:bg-red-50"
                                                             aria-label="Delete category"
                                                         >
@@ -845,9 +1478,11 @@ const Dashboard = () => {
                                                         </button>
                                                     </div>
                                                 </div>
+
                                                 <h4 className="font-bold text-slate-800">
                                                     {category.name}
                                                 </h4>
+
                                                 <p className="mt-1 text-xs text-slate-400">
                                                     Category #{category.id}
                                                 </p>
@@ -882,10 +1517,13 @@ const Dashboard = () => {
 
                                         <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
                                             <CalendarDays size={17} className="text-slate-400" />
+
                                             <input
                                                 type="month"
                                                 value={month}
-                                                onChange={(e) => setMonth(e.target.value)}
+                                                onChange={(event) =>
+                                                    setMonth(event.target.value)
+                                                }
                                                 className="bg-transparent py-2.5 text-sm outline-none"
                                             />
                                         </div>
@@ -895,9 +1533,11 @@ const Dashboard = () => {
                                         <p className="text-sm text-indigo-100">
                                             Total spending in {summary?.month ?? month}
                                         </p>
+
                                         <h2 className="mt-3 text-4xl font-extrabold">
                                             {formatAmount(totalSpent)}
                                         </h2>
+
                                         <p className="mt-3 text-xs text-indigo-100">
                                             Across {breakdown.length} spending categories
                                         </p>
@@ -922,15 +1562,18 @@ const Dashboard = () => {
                                                                 <span className="font-semibold text-slate-700">
                                                                     {item.categoryName}
                                                                 </span>
+
                                                                 <div className="text-sm">
                                                                     <span className="font-bold text-slate-900">
                                                                         {formatAmount(item.totalSpent)}
                                                                     </span>
+
                                                                     <span className="ml-2 text-slate-400">
                                                                         {percent.toFixed(1)}%
                                                                     </span>
                                                                 </div>
                                                             </div>
+
                                                             <div className="h-3 overflow-hidden rounded-full bg-slate-100">
                                                                 <div
                                                                     className="h-full rounded-full bg-indigo-600 transition-all duration-700"
@@ -948,6 +1591,676 @@ const Dashboard = () => {
                                         )}
                                     </section>
                                 </>
+                            )}
+
+
+                            {/* REPORTS */}
+                            {activeTab === "reports" && (
+                                <section className="space-y-6">
+
+                                    {/* HEADER */}
+                                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+
+                                        <div>
+                                            <h2 className="text-xl font-bold text-slate-900">
+                                                Expense Reports
+                                            </h2>
+
+                                            <p className="mt-1 text-sm text-slate-400">
+                                                Generate and download customized expense reports.
+                                            </p>
+                                        </div>
+
+                                        <button
+                                            onClick={resetReportFilters}
+                                            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+                                        >
+                                            <RefreshCw size={16} />
+                                            Reset Filters
+                                        </button>
+
+                                    </div>
+
+
+                                    {/* REPORT FILTER CARD */}
+                                    <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+
+                                        {/* CARD HEADER */}
+                                        <div className="border-b border-slate-100 p-5">
+
+                                            <div className="flex items-center gap-3">
+
+                                                <div className="rounded-xl bg-indigo-50 p-3">
+                                                    <Filter
+                                                        size={20}
+                                                        className="text-indigo-600"
+                                                    />
+                                                </div>
+
+                                                <div>
+                                                    <h3 className="font-bold text-slate-900">
+                                                        Report Configuration
+                                                    </h3>
+
+                                                    <p className="mt-1 text-xs text-slate-400">
+                                                        Choose your filters and export preferences.
+                                                    </p>
+                                                </div>
+
+                                            </div>
+
+                                        </div>
+
+
+                                        <div className="space-y-7 p-5 sm:p-6">
+
+
+                                            {/* 1. DATE PERIOD */}
+                                            <div>
+
+                                                <div className="mb-4">
+                                                    <h4 className="text-sm font-bold text-slate-800">
+                                                        1. Select Report Period
+                                                    </h4>
+
+                                                    <p className="mt-1 text-xs text-slate-400">
+                                                        Choose which expense records you want to include.
+                                                    </p>
+                                                </div>
+
+
+                                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+
+                                                    {[
+                                                        {
+                                                            id: "TODAY",
+                                                            label: "Today",
+                                                            description: "Today's expenses",
+                                                            icon: CalendarDays,
+                                                        },
+                                                        {
+                                                            id: "THIS_MONTH",
+                                                            label: "This Month",
+                                                            description: "Current month",
+                                                            icon: CalendarRange,
+                                                        },
+                                                        {
+                                                            id: "SELECTED_MONTHS",
+                                                            label: "Selected Months",
+                                                            description: "Choose multiple months",
+                                                            icon: CalendarDays,
+                                                        },
+                                                        {
+                                                            id: "CUSTOM_RANGE",
+                                                            label: "Custom Range",
+                                                            description: "Choose date range",
+                                                            icon: Clock,
+                                                        },
+                                                        {
+                                                            id: "ALL_TIME",
+                                                            label: "All Time",
+                                                            description: "All recorded expenses",
+                                                            icon: Receipt,
+                                                        },
+                                                    ].map((period) => {
+
+                                                        const Icon = period.icon;
+
+                                                        const selected =
+                                                            reportPeriod === period.id;
+
+                                                        return (
+                                                            <button
+                                                                key={period.id}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setReportPeriod(period.id);
+                                                                    setReportError("");
+                                                                    setReportSuccess("");
+                                                                }}
+                                                                className={`relative flex flex-col items-start rounded-xl border p-3 text-left transition ${selected
+                                                                    ? "border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500"
+                                                                    : "border-slate-200 hover:border-indigo-300 hover:bg-slate-50"
+                                                                    }`}
+                                                            >
+
+                                                                <Icon
+                                                                    size={20}
+                                                                    className={
+                                                                        selected
+                                                                            ? "text-indigo-600"
+                                                                            : "text-slate-400"
+                                                                    }
+                                                                />
+
+                                                                <span className={`mt-3 text-xs font-bold ${selected
+                                                                    ? "text-indigo-700"
+                                                                    : "text-slate-700"
+                                                                    }`}>
+                                                                    {period.label}
+                                                                </span>
+
+                                                                <span className="mt-1 text-[10px] text-slate-400">
+                                                                    {period.description}
+                                                                </span>
+
+                                                                {selected && (
+                                                                    <CheckCircle2
+                                                                        size={16}
+                                                                        className="absolute right-2 top-2 text-indigo-600"
+                                                                    />
+                                                                )}
+
+                                                            </button>
+                                                        );
+                                                    })}
+
+                                                </div>
+
+
+                                                {/* CUSTOM DATE RANGE */}
+                                                {reportPeriod === "CUSTOM_RANGE" && (
+
+                                                    <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+
+                                                        <h5 className="mb-3 text-sm font-semibold text-slate-700">
+                                                            Custom Date Range
+                                                        </h5>
+
+                                                        <div className="grid gap-4 sm:grid-cols-2">
+
+                                                            <div>
+                                                                <label className="mb-2 block text-xs font-medium text-slate-500">
+                                                                    From Date
+                                                                </label>
+
+                                                                <input
+                                                                    type="date"
+                                                                    value={reportFromDate}
+                                                                    max={
+                                                                        reportToDate
+                                                                            ? (() => {
+                                                                                const date = new Date(
+                                                                                    `${reportToDate}T00:00:00`
+                                                                                );
+
+                                                                                date.setDate(
+                                                                                    date.getDate() - 1
+                                                                                );
+
+                                                                                const year = date.getFullYear();
+                                                                                const month = String(
+                                                                                    date.getMonth() + 1
+                                                                                ).padStart(2, "0");
+                                                                                const day = String(
+                                                                                    date.getDate()
+                                                                                ).padStart(2, "0");
+
+                                                                                return `${year}-${month}-${day}`;
+                                                                            })()
+                                                                            : undefined
+                                                                    }
+                                                                    onChange={(event) =>
+                                                                        handleReportFromDateChange(
+                                                                            event.target.value
+                                                                        )
+                                                                    }
+                                                                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                                                                />
+
+                                                            </div>
+
+
+                                                            <div>
+                                                                <label className="mb-2 block text-xs font-medium text-slate-500">
+                                                                    To Date
+                                                                </label>
+
+                                                                <input
+                                                                    type="date"
+                                                                    value={reportToDate}
+                                                                    min={
+                                                                        reportFromDate
+                                                                            ? (() => {
+                                                                                const date = new Date(
+                                                                                    `${reportFromDate}T00:00:00`
+                                                                                );
+
+                                                                                date.setDate(
+                                                                                    date.getDate() + 1
+                                                                                );
+
+                                                                                const year = date.getFullYear();
+                                                                                const month = String(
+                                                                                    date.getMonth() + 1
+                                                                                ).padStart(2, "0");
+                                                                                const day = String(
+                                                                                    date.getDate()
+                                                                                ).padStart(2, "0");
+
+                                                                                return `${year}-${month}-${day}`;
+                                                                            })()
+                                                                            : undefined
+                                                                    }
+                                                                    onChange={(event) =>
+                                                                        handleReportToDateChange(
+                                                                            event.target.value
+                                                                        )
+                                                                    }
+                                                                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                                                                />
+
+                                                            </div>
+
+                                                        </div>
+
+                                                        <p className="mt-3 text-[11px] text-slate-400">
+                                                            To Date must be strictly greater than From Date.
+                                                        </p>
+
+                                                    </div>
+
+                                                )}
+
+
+                                                {/* SELECTED MONTHS */}
+                                                {reportPeriod === "SELECTED_MONTHS" && (
+
+                                                    <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+
+                                                        <h5 className="mb-3 text-sm font-semibold text-slate-700">
+                                                            Select Months
+                                                        </h5>
+
+                                                        <div className="flex flex-col gap-3 sm:flex-row">
+
+                                                            <input
+                                                                type="month"
+                                                                value={monthToAdd}
+                                                                onChange={(event) =>
+                                                                    setMonthToAdd(event.target.value)
+                                                                }
+                                                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-400 sm:w-64"
+                                                            />
+
+                                                            <button
+                                                                type="button"
+                                                                onClick={addReportMonth}
+                                                                disabled={!monthToAdd}
+                                                                className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                                            >
+                                                                <Plus size={16} />
+                                                                Add Month
+                                                            </button>
+
+                                                        </div>
+
+
+                                                        {selectedMonths.length > 0 ? (
+
+                                                            <div className="mt-4 flex flex-wrap gap-2">
+
+                                                                {selectedMonths.map((month) => (
+
+                                                                    <span
+                                                                        key={month}
+                                                                        className="flex items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700"
+                                                                    >
+
+                                                                        {new Date(
+                                                                            `${month}-01T00:00:00`
+                                                                        ).toLocaleDateString("en-IN", {
+                                                                            month: "long",
+                                                                            year: "numeric",
+                                                                        })}
+
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                removeReportMonth(month)
+                                                                            }
+                                                                            className="text-indigo-500 hover:text-red-500"
+                                                                            aria-label={`Remove ${month}`}
+                                                                        >
+                                                                            <X size={14} />
+                                                                        </button>
+
+                                                                    </span>
+
+                                                                ))}
+
+                                                            </div>
+
+                                                        ) : (
+
+                                                            <p className="mt-3 text-xs text-slate-400">
+                                                                No months selected yet.
+                                                            </p>
+
+                                                        )}
+
+                                                    </div>
+
+                                                )}
+
+                                            </div>
+
+
+                                            <div className="border-t border-slate-100" />
+
+
+                                            {/* 2. CATEGORY FILTER */}
+                                            <div>
+
+                                                <div className="mb-4">
+                                                    <h4 className="text-sm font-bold text-slate-800">
+                                                        2. Category Filters
+                                                    </h4>
+
+                                                    <p className="mt-1 text-xs text-slate-400">
+                                                        Select one or multiple expense categories.
+                                                    </p>
+                                                </div>
+
+
+                                                <div className="flex flex-wrap gap-2">
+
+                                                    {categories.map((category) => {
+
+                                                        const selected =
+                                                            reportCategories.includes(
+                                                                Number(category.id)
+                                                            );
+
+                                                        return (
+                                                            <button
+                                                                key={category.id}
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    handleReportCategoryChange(
+                                                                        category.id
+                                                                    )
+                                                                }
+                                                                className={`rounded-xl border px-4 py-2 text-xs font-medium transition ${selected
+                                                                    ? "border-indigo-500 bg-indigo-50 text-indigo-700"
+                                                                    : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300"
+                                                                    }`}
+                                                            >
+                                                                {selected && (
+                                                                    <CheckCircle2
+                                                                        size={13}
+                                                                        className="mr-1 inline"
+                                                                    />
+                                                                )}
+
+                                                                {category.name}
+
+                                                            </button>
+                                                        );
+                                                    })}
+
+                                                    {categories.length === 0 && (
+                                                        <p className="text-xs text-slate-400">
+                                                            No categories available.
+                                                        </p>
+                                                    )}
+
+                                                </div>
+
+
+                                                <p className="mt-3 text-[11px] text-slate-400">
+                                                    Leave all categories unselected to include every category.
+                                                </p>
+
+                                            </div>
+
+
+                                            <div className="border-t border-slate-100" />
+
+
+                                            {/* 3. AMOUNT FILTER */}
+                                            <div>
+
+                                                <div className="mb-4">
+                                                    <h4 className="text-sm font-bold text-slate-800">
+                                                        3. Amount Range
+                                                    </h4>
+
+                                                    <p className="mt-1 text-xs text-slate-400">
+                                                        Filter expenses according to transaction amount.
+                                                    </p>
+                                                </div>
+
+
+                                                <div className="grid gap-4 sm:grid-cols-2">
+
+                                                    <div>
+                                                        <label className="mb-2 block text-xs font-medium text-slate-500">
+                                                            Minimum Amount
+                                                        </label>
+
+                                                        <div className="flex items-center rounded-xl border border-slate-200 px-3 focus-within:border-indigo-400">
+
+                                                            <IndianRupee
+                                                                size={16}
+                                                                className="text-slate-400"
+                                                            />
+
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                step="0.01"
+                                                                value={minAmount}
+                                                                onChange={(event) =>
+                                                                    setMinAmount(event.target.value)
+                                                                }
+                                                                placeholder="0.00"
+                                                                className="w-full bg-transparent px-2 py-2.5 text-sm outline-none"
+                                                            />
+
+                                                        </div>
+
+                                                    </div>
+
+
+                                                    <div>
+                                                        <label className="mb-2 block text-xs font-medium text-slate-500">
+                                                            Maximum Amount
+                                                        </label>
+
+                                                        <div className="flex items-center rounded-xl border border-slate-200 px-3 focus-within:border-indigo-400">
+
+                                                            <IndianRupee
+                                                                size={16}
+                                                                className="text-slate-400"
+                                                            />
+
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                step="0.01"
+                                                                value={maxAmount}
+                                                                onChange={(event) =>
+                                                                    setMaxAmount(event.target.value)
+                                                                }
+                                                                placeholder="No limit"
+                                                                className="w-full bg-transparent px-2 py-2.5 text-sm outline-none"
+                                                            />
+
+                                                        </div>
+
+                                                    </div>
+
+                                                </div>
+
+                                            </div>
+
+
+                                            <div className="border-t border-slate-100" />
+
+
+                                            {/* 4. EXPORT FORMAT */}
+                                            <div>
+
+                                                <div className="mb-4">
+                                                    <h4 className="text-sm font-bold text-slate-800">
+                                                        4. Export Format
+                                                    </h4>
+
+                                                    <p className="mt-1 text-xs text-slate-400">
+                                                        Select your preferred download format.
+                                                    </p>
+                                                </div>
+
+
+                                                <div className="grid grid-cols-3 gap-3">
+
+                                                    {[
+                                                        {
+                                                            id: "PDF",
+                                                            label: "PDF",
+                                                            description: "Formatted report",
+                                                            icon: FileText,
+                                                            color: "text-red-500",
+                                                            active: "border-red-300 bg-red-50",
+                                                        },
+                                                        {
+                                                            id: "CSV",
+                                                            label: "CSV",
+                                                            description: "Spreadsheet data",
+                                                            icon: FileSpreadsheet,
+                                                            color: "text-emerald-600",
+                                                            active: "border-emerald-300 bg-emerald-50",
+                                                        },
+                                                        {
+                                                            id: "XML",
+                                                            label: "XML",
+                                                            description: "Structured data",
+                                                            icon: FileCode,
+                                                            color: "text-indigo-600",
+                                                            active: "border-indigo-300 bg-indigo-50",
+                                                        },
+                                                    ].map((format) => {
+
+                                                        const Icon = format.icon;
+
+                                                        const selected =
+                                                            reportFormat === format.id;
+
+                                                        return (
+                                                            <button
+                                                                key={format.id}
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setReportFormat(format.id)
+                                                                }
+                                                                className={`flex flex-col items-center rounded-xl border p-4 transition ${selected
+                                                                    ? format.active
+                                                                    : "border-slate-200 hover:bg-slate-50"
+                                                                    }`}
+                                                            >
+
+                                                                <Icon
+                                                                    size={27}
+                                                                    className={format.color}
+                                                                />
+
+                                                                <span className="mt-2 text-sm font-bold text-slate-800">
+                                                                    {format.label}
+                                                                </span>
+
+                                                                <span className="mt-1 text-[10px] text-slate-400">
+                                                                    {format.description}
+                                                                </span>
+
+                                                                {selected && (
+                                                                    <span className="mt-2 text-[10px] font-semibold text-indigo-600">
+                                                                        Selected
+                                                                    </span>
+                                                                )}
+
+                                                            </button>
+                                                        );
+                                                    })}
+
+                                                </div>
+
+                                            </div>
+
+
+                                            {/* ERROR MESSAGE */}
+                                            {reportError && (
+
+                                                <div className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-600">
+
+                                                    <X size={17} className="mt-0.5 shrink-0" />
+
+                                                    {reportError}
+
+                                                </div>
+
+                                            )}
+
+
+                                            {/* SUCCESS MESSAGE */}
+                                            {reportSuccess && (
+
+                                                <div className="flex items-start gap-2 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-700">
+
+                                                    <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
+
+                                                    {reportSuccess}
+
+                                                </div>
+
+                                            )}
+
+
+                                            {/* GENERATE BUTTON */}
+                                            <div className="flex flex-col justify-between gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center">
+
+                                                <div>
+                                                    <p className="text-sm font-semibold text-slate-800">
+                                                        Ready to generate?
+                                                    </p>
+
+                                                    <p className="mt-1 text-xs text-slate-400">
+                                                        Your report will include all matching records.
+                                                    </p>
+                                                </div>
+
+
+                                                <button
+                                                    type="button"
+                                                    onClick={generateExpenseReport}
+                                                    disabled={reportLoading}
+                                                    className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                                >
+
+                                                    {reportLoading ? (
+                                                        <>
+                                                            <RefreshCw
+                                                                size={17}
+                                                                className="animate-spin"
+                                                            />
+                                                            Generating Report...
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <Download size={17} />
+                                                            Generate & Download {reportFormat}
+                                                        </>
+                                                    )}
+
+                                                </button>
+
+                                            </div>
+
+                                        </div>
+
+                                    </div>
+
+                                </section>
                             )}
                         </>
                     )}
@@ -974,6 +2287,7 @@ const Dashboard = () => {
                                     Enter your transaction details.
                                 </p>
                             </div>
+
                             <button
                                 type="button"
                                 onClick={() => setExpenseFormOpen(false)}
@@ -988,12 +2302,16 @@ const Dashboard = () => {
                                 <label className="mb-1.5 block text-sm font-medium">
                                     Expense title
                                 </label>
+
                                 <input
-                                    // required
+                                    required
                                     maxLength={100}
                                     value={expenseForm.title}
-                                    onChange={(e) =>
-                                        setExpenseForm({ ...expenseForm, title: e.target.value })
+                                    onChange={(event) =>
+                                        setExpenseForm({
+                                            ...expenseForm,
+                                            title: event.target.value,
+                                        })
                                     }
                                     placeholder="e.g. Grocery shopping"
                                     className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-indigo-500"
@@ -1005,14 +2323,18 @@ const Dashboard = () => {
                                     <label className="mb-1.5 block text-sm font-medium">
                                         Amount (₹)
                                     </label>
+
                                     <input
-                                        // required
+                                        required
                                         type="number"
                                         min="0.01"
                                         step="0.01"
                                         value={expenseForm.amount}
-                                        onChange={(e) =>
-                                            setExpenseForm({ ...expenseForm, amount: e.target.value })
+                                        onChange={(event) =>
+                                            setExpenseForm({
+                                                ...expenseForm,
+                                                amount: event.target.value,
+                                            })
                                         }
                                         placeholder="0.00"
                                         className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-indigo-500"
@@ -1023,14 +2345,15 @@ const Dashboard = () => {
                                     <label className="mb-1.5 block text-sm font-medium">
                                         Date
                                     </label>
+
                                     <input
-                                        // required
+                                        required
                                         type="date"
                                         value={expenseForm.expenseDate}
-                                        onChange={(e) =>
+                                        onChange={(event) =>
                                             setExpenseForm({
                                                 ...expenseForm,
-                                                expenseDate: e.target.value,
+                                                expenseDate: event.target.value,
                                             })
                                         }
                                         className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-indigo-500"
@@ -1042,20 +2365,25 @@ const Dashboard = () => {
                                 <label className="mb-1.5 block text-sm font-medium">
                                     Category
                                 </label>
+
                                 <select
-                                    // required
+                                    required
                                     value={expenseForm.categoryId}
-                                    onChange={(e) =>
+                                    onChange={(event) =>
                                         setExpenseForm({
                                             ...expenseForm,
-                                            categoryId: e.target.value,
+                                            categoryId: event.target.value,
                                         })
                                     }
                                     className="w-full rounded-xl border border-slate-200 bg-white p-3 outline-none focus:border-indigo-500"
                                 >
                                     <option value="">Select category</option>
+
                                     {categories.map((category) => (
-                                        <option key={category.id} value={category.id}>
+                                        <option
+                                            key={category.id}
+                                            value={category.id}
+                                        >
                                             {category.name}
                                         </option>
                                     ))}
@@ -1066,13 +2394,14 @@ const Dashboard = () => {
                                 <label className="mb-1.5 block text-sm font-medium">
                                     Description
                                 </label>
+
                                 <textarea
                                     rows={3}
                                     value={expenseForm.description}
-                                    onChange={(e) =>
+                                    onChange={(event) =>
                                         setExpenseForm({
                                             ...expenseForm,
-                                            description: e.target.value,
+                                            description: event.target.value,
                                         })
                                     }
                                     placeholder="Optional notes..."
@@ -1089,11 +2418,16 @@ const Dashboard = () => {
                             >
                                 Cancel
                             </button>
+
                             <button
                                 disabled={saving}
                                 className="flex-1 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
                             >
-                                {saving ? "Saving..." : editingExpenseId ? "Update Expense" : "Save Expense"}
+                                {saving
+                                    ? "Saving..."
+                                    : editingExpenseId
+                                        ? "Update Expense"
+                                        : "Save Expense"}
                             </button>
                         </div>
                     </form>
@@ -1111,6 +2445,7 @@ const Dashboard = () => {
                             <h3 className="text-xl font-bold text-slate-900">
                                 {editingCategoryId ? "Edit Category" : "New Category"}
                             </h3>
+
                             <button
                                 type="button"
                                 onClick={() => setCategoryFormOpen(false)}
@@ -1123,12 +2458,13 @@ const Dashboard = () => {
                         <label className="mb-1.5 block text-sm font-medium">
                             Category name
                         </label>
+
                         <input
                             required
                             maxLength={50}
                             value={categoryForm.name}
-                            onChange={(e) =>
-                                setCategoryForm({ name: e.target.value })
+                            onChange={(event) =>
+                                setCategoryForm({ name: event.target.value })
                             }
                             placeholder="e.g. Food"
                             className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-indigo-500"
@@ -1142,6 +2478,7 @@ const Dashboard = () => {
                             >
                                 Cancel
                             </button>
+
                             <button
                                 disabled={saving}
                                 className="flex-1 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"

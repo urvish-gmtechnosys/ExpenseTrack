@@ -15,7 +15,15 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 @Entity
-@Table(name = "users" , indexes = @Index(name = "idx_email", columnList = "email"))
+@Table(
+        name = "users",
+        indexes = {
+                @Index(
+                        name = "idx_users_email_deleted",
+                        columnList = "email, is_deleted"
+                )
+        }
+)
 public class User {
 
     @Id

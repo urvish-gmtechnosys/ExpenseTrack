@@ -41,6 +41,7 @@ const expenseService = {
         return result;
     },
 
+
     // Get expense by ID
     getById: async (id) => {
         const response = await api.get(`/expenses/${id}`);

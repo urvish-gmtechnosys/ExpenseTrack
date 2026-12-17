@@ -55,7 +55,13 @@ public class JwtService {
 
             String username = extractUsername(token);
 
-            return username.equals(userDetails.getUsername()) && Jwts.parser().verifyWith(getSigningKey()).build().parseSignedClaims(token).getPayload().getExpiration().after(new Date());
+            return username.equals(userDetails.getUsername()) && Jwts.parser().
+                    verifyWith(getSigningKey())
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload()
+                    .getExpiration()
+                    .after(new Date());
 
 
         }catch (Exception e){

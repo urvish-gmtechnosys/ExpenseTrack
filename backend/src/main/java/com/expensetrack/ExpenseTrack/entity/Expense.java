@@ -11,9 +11,21 @@ import java.time.LocalDateTime;
 @Setter
 @AllArgsConstructor
 @RequiredArgsConstructor
-@Entity
 @Builder
-@Table(name = "expenses")
+@Entity
+@Table(
+        name = "expenses",
+        indexes = {
+                @Index(
+                        name = "idx_expenses_user_deleted_date",
+                        columnList = "user_id, is_deleted, expense_date"
+                ),
+                @Index(
+                        name = "idx_expenses_user_deleted_category",
+                        columnList = "user_id, is_deleted, category_id"
+                )
+        }
+)
 public class Expense {
 
     @Id

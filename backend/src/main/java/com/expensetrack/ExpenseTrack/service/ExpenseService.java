@@ -1,22 +1,21 @@
 package com.expensetrack.ExpenseTrack.service;
 
 import com.expensetrack.ExpenseTrack.dto.request.ExpenseRequest;
-import com.expensetrack.ExpenseTrack.dto.response.*;
+import com.expensetrack.ExpenseTrack.dto.response.ExpenseResponse;
+import com.expensetrack.ExpenseTrack.dto.response.ExpenseSummaryResponse;
 
-        import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Page;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
 
 public interface ExpenseService {
 
-    ExpenseResponse createExpense(
-            Long userId,
-            ExpenseRequest request
-    );
+    ExpenseResponse createExpense(Long userId, ExpenseRequest request);
 
     Page<ExpenseResponse> getExpenses(
             Long userId,
+            String search,
             Long categoryId,
             LocalDate from,
             LocalDate to,
@@ -36,8 +35,5 @@ public interface ExpenseService {
 
     void deleteExpense(Long userId, Long expenseId);
 
-    ExpenseSummaryResponse getMonthlySummary(
-            Long userId,
-            YearMonth month
-    );
+    ExpenseSummaryResponse getMonthlySummary(Long userId, YearMonth month);
 }
