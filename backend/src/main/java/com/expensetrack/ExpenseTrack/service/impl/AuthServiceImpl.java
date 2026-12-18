@@ -14,6 +14,7 @@ import com.expensetrack.ExpenseTrack.security.JwtService;
 import com.expensetrack.ExpenseTrack.service.AuthService;
 
 import com.expensetrack.ExpenseTrack.service.EmailService;
+import com.expensetrack.ExpenseTrack.service.NotificationService;
 import com.expensetrack.ExpenseTrack.util.LoginDetailsFactory;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -42,8 +43,7 @@ public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
-    private final EmailService emailService;
-    private final LoginDetailsFactory loginDetailsFactory;
+    private final NotificationService notificationService;
 
     @Override
     public AuthResponse register(RegisterRequest request) {
@@ -68,16 +68,7 @@ public class AuthServiceImpl implements AuthService {
         log.info("[MAIL][REGISTER] User saved id={} email={}. Starting welcome email.",
                 savedUser.getId(), savedUser.getEmail());
 
-        try {
-            emailService.sendWelcomeEmail(
-                    savedUser.getEmail(),
-                    savedUser.getFullName()
-            );
-            log.info("[MAIL][REGISTER] Welcome email call returned for {}", savedUser.getEmail());
-        } catch (Exception ex) {
-            log.error("[MAIL][REGISTER] Welcome email threw after user save. email={}",
-                    savedUser.getEmail(), ex);
-        }
+        notificationService.sendWelcomeEmailAsync(savedUser);
 
         UserDetails userDetails =
                 org.springframework.security.core.userdetails.User
@@ -115,28 +106,12 @@ public class AuthServiceImpl implements AuthService {
                             new ResourceNotFoundException("User not found")
                     );
 
-            LoginDetails details;
-            try {
-                details = loginDetailsFactory.create(httpRequest);
-            } catch (Exception ex) {
-                log.error("[MAIL][LOGIN] Failed to build login details. email={}",
-                        user.getEmail(), ex);
-                details = null;
-            }
+            // Execute notification independently
+            notificationService.sendLoginNotificationAsync(
+                    user,
+                    httpRequest
+            );
 
-            log.info("[MAIL][LOGIN] Auth succeeded for {}. Starting login notification email.",
-                    user.getEmail());
-
-            try {
-                emailService.sendLoginNotification(
-                        user.getEmail(),
-                        user.getFullName(),
-                        details
-                );
-                log.info("[MAIL][LOGIN] Login notification call returned for {}", user.getEmail());
-            } catch (Exception ex) {
-                log.error("[MAIL][LOGIN] Login notification threw. email={}", user.getEmail(), ex);
-            }
 
             log.info("User login successful");
 

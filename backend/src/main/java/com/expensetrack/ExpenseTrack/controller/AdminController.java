@@ -3,6 +3,7 @@ package com.expensetrack.ExpenseTrack.controller;
 import com.expensetrack.ExpenseTrack.dto.request.UpdateUserRequest;
 import com.expensetrack.ExpenseTrack.dto.response.ApiResponse;
 import com.expensetrack.ExpenseTrack.dto.response.UserResponse;
+import com.expensetrack.ExpenseTrack.dto.response.UserStatResponse;
 import com.expensetrack.ExpenseTrack.enums.Role;
 import com.expensetrack.ExpenseTrack.service.impl.CurrentUserServiceImpl;
 import com.expensetrack.ExpenseTrack.service.impl.UserServiceImpl;
@@ -17,7 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -49,6 +50,15 @@ public class AdminController {
         );
 
         return ResponseEntity.ok(userService.getAllUsers(email, role ,pageable));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/user-stats")
+    public ResponseEntity<UserStatResponse> getUserStatistics() {
+
+        UserStatResponse stats = userService.getUserStatistics();
+
+        return ResponseEntity.ok(stats);
     }
 
     // Update user name and role

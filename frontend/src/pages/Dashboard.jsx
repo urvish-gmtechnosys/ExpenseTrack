@@ -2356,6 +2356,24 @@ const Dashboard = () => {
                                                 expenseDate: event.target.value,
                                             })
                                         }
+                                        max={new Date().toLocaleDateString('en-CA')}
+                                        onFocus={(e) => {
+                                            if (e.target.value) {
+                                                e.target.value = e.target.value.split('-').reverse().join('-');
+                                            }
+                                            e.target.type = 'date';
+                                        }}
+                                        onBlur={(e) => {
+                                            e.target.type = 'text';
+
+                                            if (!e.target.value) {
+                                                e.target.placeholder = 'mm-dd-yyyy';
+                                            }
+
+                                            if (e.target.value) {
+                                                e.target.value = e.target.value.split('-').reverse().join('/');
+                                            }
+                                        }}
                                         className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-indigo-500"
                                     />
                                 </div>

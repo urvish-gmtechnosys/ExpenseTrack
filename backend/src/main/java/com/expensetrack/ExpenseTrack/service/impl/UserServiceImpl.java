@@ -2,6 +2,7 @@ package com.expensetrack.ExpenseTrack.service.impl;
 
 import com.expensetrack.ExpenseTrack.dto.request.UpdateUserRequest;
 import com.expensetrack.ExpenseTrack.dto.response.UserResponse;
+import com.expensetrack.ExpenseTrack.dto.response.UserStatResponse;
 import com.expensetrack.ExpenseTrack.entity.User;
 import com.expensetrack.ExpenseTrack.enums.Role;
 import com.expensetrack.ExpenseTrack.exception.ResourceNotFoundException;
@@ -15,7 +16,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -29,7 +33,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public Page<UserResponse> getAllUsers(String email, Role role ,Pageable pageable) {
 
-        System.out.println(email +" === " + role);
+//        System.out.println(email +" === " + role);
 
         Page<User> users = userRepository.searchActiveUsers(
                 email == null || email.isBlank() ? null : email.trim(),
@@ -39,6 +43,26 @@ public class UserServiceImpl implements UserService {
 
         return users.map(userMapper::toResponse);
     }
+
+    @Override
+    public UserStatResponse getUserStatistics() {
+
+        try {
+            UserStatResponse result = userRepository.getUserStatistics();
+
+//            System.out.println(result.getNormalUsers() + "  - " );
+            
+            if (result == null) {
+                throw new RuntimeException("Unable to retrieve user statistics");
+            }
+
+            return result;
+
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to fetch user statistics", e);
+        }
+    }
+
 
     @Override
     public UserResponse updateUser(

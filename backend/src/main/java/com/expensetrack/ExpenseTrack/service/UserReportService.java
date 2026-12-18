@@ -56,6 +56,9 @@ public class UserReportService {
             );
         }
 
+
+//        System.out.println(role + " == " + fromDate + " == " + toDate );
+
         // Fetch filtered users
         Specification<User> specification =
                 UserSpecification.filterUsers(
@@ -64,7 +67,7 @@ public class UserReportService {
                         toDate
                 );
 
-        List<User> users = userRepository.findAllByIsDeletedFalse(
+        List<User> users = userRepository.findAll(
                 specification,
                 Sort.by(Sort.Direction.DESC, "createdAt")
         );
@@ -108,14 +111,25 @@ public class UserReportService {
         // Prepare report parameters
         Map<String, Object> parameters = new HashMap<>();
 
+        parameters.put("REPORT_TITLE", "User Report");
+
         parameters.put(
-                "REPORT_TITLE",
-                "User Data Report"
+                "GENERATED_AT",
+                LocalDateTime.now().toString()
         );
 
         parameters.put(
-                "GENERATED_DATE",
-                LocalDateTime.now().toString()
+                "REPORT_PERIOD",
+                fromDate == null && toDate == null
+                        ? "All Users"
+                        : (fromDate == null ? "Beginning" : fromDate)
+                        + " to "
+                        + (toDate == null ? "Present" : toDate)
+        );
+
+        parameters.put(
+                "TOTAL_RECORDS",
+                (long) reportData.size()
         );
 
         // Fill report

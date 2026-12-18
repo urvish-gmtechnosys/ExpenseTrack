@@ -65,7 +65,7 @@ public class ExpenseController {
         LocalDate from = fromDate;
         LocalDate to = toDate;
 
-        System.out.println(search +" === " +from +" === "+ to);
+//        System.out.println(search +" === " +from +" === "+ to);
 
         Page<ExpenseResponse> expenses = expenseService.getExpenses(
                 userId, search, categoryId, from, to,

@@ -1,6 +1,7 @@
 package com.expensetrack.ExpenseTrack.repository;
 
 
+import com.expensetrack.ExpenseTrack.dto.response.UserStatResponse;
 import com.expensetrack.ExpenseTrack.entity.User;
 import com.expensetrack.ExpenseTrack.enums.Role;
 import com.expensetrack.ExpenseTrack.service.specification.UserSpecification;
@@ -61,5 +62,13 @@ public interface UserRepository extends JpaRepository<User, Long> ,
             Pageable pageable
     );
 
-    List<User> findAllByIsDeletedFalse(Specification<User> specification, Sort createdAt);
+    @Query(value = """
+    SELECT
+        COUNT(*) AS total_users,
+        COUNT(*) FILTER (WHERE role = 'ADMIN') AS active_admins,
+        COUNT(*) FILTER (WHERE role = 'USER') AS normal_users
+    FROM users
+    WHERE is_deleted = false
+    """, nativeQuery = true)
+    UserStatResponse getUserStatistics();
 }

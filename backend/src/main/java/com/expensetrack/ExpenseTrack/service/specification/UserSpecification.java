@@ -58,6 +58,9 @@ public class UserSpecification {
                 );
             }
 
+//            System.out.println(role + " == " + fromDate + " == " + toDate );
+
+
             return cb.and(
                     predicates.toArray(new Predicate[0])
             );

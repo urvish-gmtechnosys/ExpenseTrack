@@ -39,6 +39,9 @@ public class AdminReportController {
 
     ) throws Exception {
 
+//        System.out.println(role + " == " + fromDate + " == " + toDate );
+
+
         byte[] file = userReportService.generateUserReport(
                 role,
                 fromDate,
@@ -46,8 +49,10 @@ public class AdminReportController {
                 format
         );
 
-        String filename = "users-report."
-                + format.name().toLowerCase();
+//        System.out.println(role + " == " + fromDate + " == " + toDate );
+
+
+        String filename = "users-report." + format.name().toLowerCase();
 
         String contentType = switch (format) {
             case PDF -> "application/pdf";

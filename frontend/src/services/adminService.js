@@ -8,6 +8,8 @@ const adminService = {
     //     return response.data;
     // },
 
+    getUserStats: () => api.get("/admin/user-stats"),
+
     exportUsers: (params) =>
         api.get("/admin/users/export", {
             params,

@@ -1,7 +1,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-FileBarChart,
+    FileBarChart,
     Download,
     Info,
     Loader2,
@@ -17,7 +17,8 @@ FileBarChart,
     Hash,
     Search,
     ChevronLeft,
-    ChevronRight
+    ChevronRight,
+    UserRoundGroup
 } from "lucide-react";
 
 import adminService from "../services/adminService";
@@ -59,6 +60,13 @@ const AdminDashboard = () => {
     const [toDate, setToDate] = useState("");
     const [exportLoading, setExportLoading] = useState(false);
 
+    const [stats, setStats] = useState({
+        totalUsers: 0,
+        activeAdmins: 0,
+        normalUsers: 0
+    });
+
+    const [statsLoading, setStatsLoading] = useState(false);
 
     const fetchUsers = useCallback(async () => {
         try {
@@ -110,6 +118,28 @@ const AdminDashboard = () => {
         });
     };
 
+    useEffect(() => {
+        fetchUserStats();
+    }, []);
+
+    const fetchUserStats = async () => {
+        try {
+            setStatsLoading(true);
+
+            const response = await adminService.getUserStats();
+
+            setStats({
+                totalUsers: response.data.totalUsers,
+                activeAdmins: response.data.activeAdmins,
+                normalUsers: response.data.normalUsers
+            });
+
+        } catch (error) {
+            toast.error("Error fetching user statistics:", error);
+        } finally {
+            setStatsLoading(false);
+        }
+    };
     // Update form fields
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -263,47 +293,96 @@ const AdminDashboard = () => {
                 </header>
 
                 {/* Stats */}
-                <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {/* Stats */}
+                <div className="mb-7 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
 
-                    <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-                        <div className="flex items-center justify-between">
+                    {/* Total Users */}
+                    <div className="group relative overflow-hidden rounded-2xl border border-indigo-100/70 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+                        <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-indigo-50 transition-transform duration-500 group-hover:scale-150" />
+
+                        <div className="relative flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-slate-500">
+                                <p className="text-sm font-semibold text-slate-500">
                                     Total Registered Users
                                 </p>
 
-                                <h2 className="mt-2 text-3xl font-bold text-indigo-600">
-                                    {users.length}
+                                <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-800">
+                                    {statsLoading ? 0 : stats.totalUsers}
                                 </h2>
+
+                                <p className="mt-2 text-xs font-medium text-indigo-600">
+                                    <span className="inline-flex items-center gap-1">
+                                        <Users size={13} />
+                                        All registered accounts
+                                    </span>
+                                </p>
                             </div>
 
-                            <div className="rounded-xl bg-indigo-50 p-3 text-indigo-600">
-                                <Users size={25} />
+                            <div className="rounded-2xl bg-indigo-100 p-4 text-indigo-600 shadow-sm">
+                                <Users size={27} />
                             </div>
                         </div>
                     </div>
 
-                    <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-                        <div className="flex items-center justify-between">
+                    {/* Active Admins */}
+                    <div className="group relative overflow-hidden rounded-2xl border border-emerald-100/70 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+                        <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-emerald-50 transition-transform duration-500 group-hover:scale-150" />
+
+                        <div className="relative flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-slate-500">
+                                <p className="text-sm font-semibold text-slate-500">
                                     Active Admins
                                 </p>
 
-                                <h2 className="mt-2 text-3xl font-bold text-emerald-600">
-                                    {users.filter((item) => item.role === "ADMIN").length}
+                                <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-800">
+                                    {statsLoading ? 0 : stats.activeAdmins}
                                 </h2>
+
+                                <p className="mt-2 text-xs font-medium text-emerald-600">
+                                    <span className="inline-flex items-center gap-1">
+                                        <ShieldCheck size={13} />
+                                        Administrative accounts
+                                    </span>
+                                </p>
                             </div>
 
-                            <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600">
-                                <ShieldCheck size={25} />
+                            <div className="rounded-2xl bg-emerald-100 p-4 text-emerald-600 shadow-sm">
+                                <ShieldCheck size={27} />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Normal Users */}
+                    <div className="group relative overflow-hidden rounded-2xl border border-orange-100/70 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+                        <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-orange-50 transition-transform duration-500 group-hover:scale-150" />
+
+                        <div className="relative flex items-center justify-between">
+                            <div>
+                                <p className="text-sm font-semibold text-slate-500">
+                                    Normal Users
+                                </p>
+
+                                <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-800">
+                                    {statsLoading ? 0 : stats.normalUsers}
+                                </h2>
+
+                                <p className="mt-2 text-xs font-medium text-orange-600">
+                                    <span className="inline-flex items-center gap-1">
+                                        <UserRoundGroup size={13} />
+                                        Standard user accounts
+                                    </span>
+                                </p>
+                            </div>
+
+                            <div className="rounded-2xl bg-orange-100 p-4 text-orange-600 shadow-sm">
+                                <UserRoundGroup size={27} />
                             </div>
                         </div>
                     </div>
 
                 </div>
 
-                {/* User Table */}
+                {/* User Filter On Table */}
                 <div className="border-b border-slate-100 p-5">
 
                     <div className="flex flex-wrap items-center justify-between gap-4">

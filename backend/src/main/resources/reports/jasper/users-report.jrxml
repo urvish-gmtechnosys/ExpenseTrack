@@ -1,21 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
+
 <jasperReport
         xmlns="http://jasperreports.sourceforge.net/jasperreports"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-        xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports
-    http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
-        name="users_report"
+        xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+        name="UsersReport"
         pageWidth="842"
         pageHeight="595"
         orientation="Landscape"
-        columnWidth="802"
-        leftMargin="20"
-        rightMargin="20"
-        topMargin="20"
-        bottomMargin="20">
+        columnWidth="782"
+        leftMargin="30"
+        rightMargin="30"
+        topMargin="25"
+        bottomMargin="25"
+        whenNoDataType="AllSectionsNoDetail">
+
+    <!-- PARAMETERS -->
 
     <parameter name="REPORT_TITLE" class="java.lang.String"/>
-    <parameter name="GENERATED_DATE" class="java.lang.String"/>
+    <parameter name="GENERATED_AT" class="java.lang.String"/>
+    <parameter name="REPORT_PERIOD" class="java.lang.String"/>
+    <parameter name="TOTAL_RECORDS" class="java.lang.Long"/>
+
+    <!-- FIELDS -->
 
     <field name="id" class="java.lang.Long"/>
     <field name="fullName" class="java.lang.String"/>
@@ -23,88 +30,179 @@
     <field name="role" class="java.lang.String"/>
     <field name="createdAt" class="java.lang.String"/>
 
+    <!-- REPORT TITLE -->
+
     <title>
-        <band height="55">
+        <band height="110">
+
             <staticText>
-                <reportElement x="0" y="0" width="802" height="28"/>
-                <textElement textAlignment="Center">
-                    <font size="18" isBold="true"/>
+                <reportElement x="0" y="5" width="400" height="30"/>
+                <textElement>
+                    <font size="20" isBold="true"/>
                 </textElement>
-                <text><![CDATA[USER DATA REPORT]]></text>
+                <text><![CDATA[USER REPORT]]></text>
             </staticText>
 
             <textField>
-                <reportElement x="0" y="32" width="802" height="18"/>
+                <reportElement x="0" y="40" width="400" height="20"/>
+                <textElement>
+                    <font size="11"/>
+                </textElement>
+                <textFieldExpression><![CDATA[
+                    $P{REPORT_PERIOD} == null ? "All Users" : $P{REPORT_PERIOD}
+                ]]></textFieldExpression>
+            </textField>
+
+            <textField>
+                <reportElement x="550" y="5" width="232" height="20"/>
                 <textElement textAlignment="Right">
                     <font size="9"/>
                 </textElement>
-                <textFieldExpression>
-                    <![CDATA[$P{GENERATED_DATE}]]>
-                </textFieldExpression>
+                <textFieldExpression><![CDATA[
+                    "Generated: " + ($P{GENERATED_AT} == null ? "" : $P{GENERATED_AT})
+                ]]></textFieldExpression>
             </textField>
+
+            <staticText>
+                <reportElement x="0" y="72" width="150" height="15"/>
+                <text><![CDATA[Total Registered Users]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="0" y="88" width="150" height="20"/>
+                <textElement>
+                    <font size="14" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[
+                    $P{TOTAL_RECORDS} == null ? "0" : $P{TOTAL_RECORDS}.toString()
+                ]]></textFieldExpression>
+            </textField>
+
         </band>
     </title>
 
+    <!-- TABLE HEADER -->
+
     <columnHeader>
         <band height="25">
+
             <staticText>
-                <reportElement x="0" y="0" width="45" height="25"/>
+                <reportElement x="0" y="0" width="40" height="25"/>
+                <textElement verticalAlignment="Middle">
+                    <font isBold="true" size="9"/>
+                </textElement>
                 <text><![CDATA[ID]]></text>
             </staticText>
+
             <staticText>
-                <reportElement x="45" y="0" width="150" height="25"/>
-                <text><![CDATA[Full Name]]></text>
+                <reportElement x="40" y="0" width="160" height="25"/>
+                <textElement verticalAlignment="Middle">
+                    <font isBold="true" size="9"/>
+                </textElement>
+                <text><![CDATA[FULL NAME]]></text>
             </staticText>
+
             <staticText>
-                <reportElement x="195" y="0" width="270" height="25"/>
-                <text><![CDATA[Email]]></text>
+                <reportElement x="200" y="0" width="270" height="25"/>
+                <textElement verticalAlignment="Middle">
+                    <font isBold="true" size="9"/>
+                </textElement>
+                <text><![CDATA[EMAIL]]></text>
             </staticText>
+
             <staticText>
-                <reportElement x="465" y="0" width="100" height="25"/>
-                <text><![CDATA[Role]]></text>
+                <reportElement x="470" y="0" width="100" height="25"/>
+                <textElement verticalAlignment="Middle">
+                    <font isBold="true" size="9"/>
+                </textElement>
+                <text><![CDATA[ROLE]]></text>
             </staticText>
+
             <staticText>
-                <reportElement x="565" y="0" width="237" height="25"/>
-                <text><![CDATA[Created At]]></text>
+                <reportElement x="570" y="0" width="212" height="25"/>
+                <textElement verticalAlignment="Middle">
+                    <font isBold="true" size="9"/>
+                </textElement>
+                <text><![CDATA[CREATED AT]]></text>
             </staticText>
+
+            <line>
+                <reportElement x="0" y="24" width="782" height="1"/>
+            </line>
+
         </band>
     </columnHeader>
 
+    <!-- USER ROWS -->
+
     <detail>
-        <band height="22">
+        <band height="25">
+
             <textField>
-                <reportElement x="0" y="0" width="45" height="20"/>
+                <reportElement x="0" y="0" width="40" height="25"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="8"/>
+                </textElement>
                 <textFieldExpression><![CDATA[$F{id}]]></textFieldExpression>
             </textField>
+
             <textField>
-                <reportElement x="45" y="0" width="150" height="20"/>
-                <textFieldExpression><![CDATA[$F{fullName}]]></textFieldExpression>
+                <reportElement x="40" y="0" width="160" height="25"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="8"/>
+                </textElement>
+                <textFieldExpression><![CDATA[
+                    $F{fullName} == null ? "" : $F{fullName}
+                ]]></textFieldExpression>
             </textField>
+
             <textField>
-                <reportElement x="195" y="0" width="270" height="20"/>
-                <textFieldExpression><![CDATA[$F{email}]]></textFieldExpression>
+                <reportElement x="200" y="0" width="270" height="25"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="8"/>
+                </textElement>
+                <textFieldExpression><![CDATA[
+                    $F{email} == null ? "" : $F{email}
+                ]]></textFieldExpression>
             </textField>
+
             <textField>
-                <reportElement x="465" y="0" width="100" height="20"/>
-                <textFieldExpression><![CDATA[$F{role}]]></textFieldExpression>
+                <reportElement x="470" y="0" width="100" height="25"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="8"/>
+                </textElement>
+                <textFieldExpression><![CDATA[
+                    $F{role} == null ? "" : $F{role}
+                ]]></textFieldExpression>
             </textField>
+
             <textField>
-                <reportElement x="565" y="0" width="237" height="20"/>
-                <textFieldExpression><![CDATA[$F{createdAt}]]></textFieldExpression>
+                <reportElement x="570" y="0" width="212" height="25"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="8"/>
+                </textElement>
+                <textFieldExpression><![CDATA[
+                    $F{createdAt} == null ? "" : $F{createdAt}
+                ]]></textFieldExpression>
             </textField>
+
+            <line>
+                <reportElement x="0" y="24" width="782" height="1"/>
+            </line>
+
         </band>
     </detail>
 
-    <pageFooter>
-        <band height="20">
-            <textField>
-                <reportElement x="700" y="0" width="102" height="18"/>
-                <textElement textAlignment="Right"/>
-                <textFieldExpression>
-                    <![CDATA["Page " + $V{PAGE_NUMBER}]]>
-                </textFieldExpression>
-            </textField>
+    <!-- EMPTY REPORT -->
+
+    <noData>
+        <band height="40">
+            <staticText>
+                <reportElement x="0" y="10" width="782" height="25"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"/>
+                <text><![CDATA[No users found.]]></text>
+            </staticText>
         </band>
-    </pageFooter>
+    </noData>
 
 </jasperReport>
