@@ -1,7 +1,6 @@
 
 import api from "./api";
 
-
 const mapExpenseRequest = (expenseData) => ({
     title: expenseData.title,
     amount: Number(expenseData.amount),

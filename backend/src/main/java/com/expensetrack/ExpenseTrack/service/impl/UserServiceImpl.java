@@ -51,7 +51,7 @@ public class UserServiceImpl implements UserService {
             UserStatResponse result = userRepository.getUserStatistics();
 
 //            System.out.println(result.getNormalUsers() + "  - " );
-            
+
             if (result == null) {
                 throw new RuntimeException("Unable to retrieve user statistics");
             }

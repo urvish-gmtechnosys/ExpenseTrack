@@ -36,7 +36,7 @@ import expenseService from "../services/expenseService";
 import categoryService from "../services/categoryService";
 import toast from "react-hot-toast";
 import reportService from "../services/reportService";
-
+import Analytics from "../components/analytics/Analytics";
 
 
 const initialExpense = {
@@ -86,6 +86,8 @@ const parseDate = (dateString) => {
 
 const Dashboard = () => {
     const { user, logout } = useAuth();
+
+    const [allExpenses, setAllExpenses] = useState([]);
 
     const [activeTab, setActiveTab] = useState("overview");
     const [mobileMenu, setMobileMenu] = useState(false);
@@ -242,6 +244,44 @@ const Dashboard = () => {
 
     const [expenseForm, setExpenseForm] = useState(initialExpense);
     const [categoryForm, setCategoryForm] = useState(initialCategory);
+
+
+    useEffect(() => {
+        const fetchAllExpenses = async () => {
+            try {
+                const pageSize = 100;
+                let page = 0;
+                let totalPages = 1;
+                let expenses = [];
+
+                do {
+                    const response = await expenseService.getAll({
+                        page,
+                        size: pageSize
+                    });
+
+                    const pageData = response.data;
+
+                    expenses = [
+                        ...expenses,
+                        ...pageData.content
+                    ];
+
+                    totalPages = pageData.totalPages ?? 1;
+                    page++;
+
+                } while (page < totalPages);
+
+                setAllExpenses(expenses);
+
+            } catch (error) {
+                console.error("Failed to fetch expense history", error);
+            }
+        };
+
+        fetchAllExpenses();
+    }, []);
+
 
     const generateExpenseReport = async () => {
         try {
@@ -409,6 +449,7 @@ const Dashboard = () => {
             setReportLoading(false);
         }
     };
+
 
     // Fetch overview, categories and analytics data.
     // Only the latest 5 expenses are needed for the overview.
@@ -1183,7 +1224,7 @@ const Dashboard = () => {
                                         </div>
                                     </div>
 
-                                    <div className="mb-7 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+                                    <div className="mb-7 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
 
                                         {/* Recent expenses */}
                                         <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
@@ -1504,95 +1545,13 @@ const Dashboard = () => {
 
                             {/* ANALYTICS */}
                             {activeTab === "analytics" && (
-                                <>
-                                    <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                                        <div>
-                                            <h3 className="font-bold text-slate-900">
-                                                Monthly Spending Report
-                                            </h3>
-                                            <p className="mt-1 text-sm text-slate-500">
-                                                Understand where your money goes.
-                                            </p>
-                                        </div>
-
-                                        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
-                                            <CalendarDays size={17} className="text-slate-400" />
-
-                                            <input
-                                                type="month"
-                                                value={month}
-                                                onChange={(event) =>
-                                                    setMonth(event.target.value)
-                                                }
-                                                className="bg-transparent py-2.5 text-sm outline-none"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="mb-6 rounded-2xl bg-indigo-600 p-7 text-white shadow-lg shadow-indigo-100">
-                                        <p className="text-sm text-indigo-100">
-                                            Total spending in {summary?.month ?? month}
-                                        </p>
-
-                                        <h2 className="mt-3 text-4xl font-extrabold">
-                                            {formatAmount(totalSpent)}
-                                        </h2>
-
-                                        <p className="mt-3 text-xs text-indigo-100">
-                                            Across {breakdown.length} spending categories
-                                        </p>
-                                    </div>
-
-                                    <section className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-                                        <h3 className="mb-6 font-bold text-slate-900">
-                                            Category Breakdown
-                                        </h3>
-
-                                        {breakdown.length ? (
-                                            <div className="space-y-7">
-                                                {breakdown.map((item) => {
-                                                    const percent =
-                                                        totalSpent > 0
-                                                            ? (Number(item.totalSpent) / totalSpent) * 100
-                                                            : 0;
-
-                                                    return (
-                                                        <div key={item.categoryId}>
-                                                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                                                                <span className="font-semibold text-slate-700">
-                                                                    {item.categoryName}
-                                                                </span>
-
-                                                                <div className="text-sm">
-                                                                    <span className="font-bold text-slate-900">
-                                                                        {formatAmount(item.totalSpent)}
-                                                                    </span>
-
-                                                                    <span className="ml-2 text-slate-400">
-                                                                        {percent.toFixed(1)}%
-                                                                    </span>
-                                                                </div>
-                                                            </div>
-
-                                                            <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-                                                                <div
-                                                                    className="h-full rounded-full bg-indigo-600 transition-all duration-700"
-                                                                    style={{ width: `${percent}%` }}
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
-                                        ) : (
-                                            <p className="py-10 text-center text-sm text-slate-400">
-                                                No spending data available for this month.
-                                            </p>
-                                        )}
-                                    </section>
-                                </>
+                                <Analytics
+                                    month={month}
+                                    setMonth={setMonth}
+                                    expenses={allExpenses}
+                                    formatAmount={formatAmount}
+                                />
                             )}
-
 
                             {/* REPORTS */}
                             {activeTab === "reports" && (
