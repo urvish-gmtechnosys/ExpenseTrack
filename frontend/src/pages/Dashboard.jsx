@@ -66,7 +66,6 @@ const formatAmount = (amount) =>
 const navigation = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "expenses", label: "Expenses", icon: Receipt },
-    { id: "categories", label: "Categories", icon: Tags },
     { id: "analytics", label: "Analytics", icon: ChartPie },
     { id: "reports", label: "Reports", icon: FileChartColumn }
 ];
@@ -1118,7 +1117,6 @@ const Dashboard = () => {
                             <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                                 {activeTab === "overview" && "Dashboard"}
                                 {activeTab === "expenses" && "Your Expenses"}
-                                {activeTab === "categories" && "Categories"}
                                 {activeTab === "analytics" && "Analytics"}
                                 {activeTab === "reports" && "Reports"}
                             </h2>
@@ -1312,12 +1310,6 @@ const Dashboard = () => {
                                                 </p>
                                             </div>
 
-                                            <button
-                                                onClick={() => changeTab("categories")}
-                                                className="rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
-                                            >
-                                                Manage categories
-                                            </button>
                                         </div>
                                     </section>
                                 </>
@@ -1461,85 +1453,6 @@ const Dashboard = () => {
                                             <ExpensePagination />
                                         </>
                                     )}
-                                </section>
-                            )}
-
-                            {/* CATEGORIES */}
-                            {activeTab === "categories" && (
-                                <section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
-                                    <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                                        <div>
-                                            <h3 className="font-bold text-slate-900">
-                                                Manage Categories
-                                            </h3>
-                                            <p className="mt-1 text-xs text-slate-400">
-                                                Organize your expenses into groups
-                                            </p>
-                                        </div>
-
-                                        <button
-                                            onClick={() => openCategoryForm()}
-                                            className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
-                                        >
-                                            <Plus size={17} />
-                                            Add category
-                                        </button>
-                                    </div>
-
-                                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                                        {categories.map((category) => (
-                                            <div
-                                                key={category.id}
-                                                className="group rounded-2xl border border-slate-100 p-5 transition hover:border-indigo-200 hover:shadow-md"
-                                            >
-                                                <div className="mb-5 flex items-start justify-between">
-                                                    <div className="rounded-xl bg-indigo-50 p-3 text-indigo-600">
-                                                        <Tags size={21} />
-                                                    </div>
-
-                                                    <div className="flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
-                                                        <button
-                                                            onClick={() =>
-                                                                openCategoryForm(category)
-                                                            }
-                                                            className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-50"
-                                                            aria-label="Edit category"
-                                                        >
-                                                            <Pencil size={16} />
-                                                        </button>
-
-                                                        <button
-                                                            onClick={() =>
-                                                                handleCategoryDelete(category.id)
-                                                            }
-                                                            className="rounded-lg p-2 text-red-500 hover:bg-red-50"
-                                                            aria-label="Delete category"
-                                                        >
-                                                            <Trash2 size={16} />
-                                                        </button>
-                                                    </div>
-                                                </div>
-
-                                                <h4 className="font-bold text-slate-800">
-                                                    {category.name}
-                                                </h4>
-
-                                                <p className="mt-1 text-xs text-slate-400">
-                                                    Category #{category.id}
-                                                </p>
-                                            </div>
-                                        ))}
-
-                                        <button
-                                            onClick={() => openCategoryForm()}
-                                            className="flex min-h-36 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600"
-                                        >
-                                            <Plus size={25} />
-                                            <span className="mt-2 text-sm font-semibold">
-                                                Create category
-                                            </span>
-                                        </button>
-                                    </div>
                                 </section>
                             )}
 

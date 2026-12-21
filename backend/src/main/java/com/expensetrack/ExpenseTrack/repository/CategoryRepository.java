@@ -2,29 +2,29 @@ package com.expensetrack.ExpenseTrack.repository;
 
 import com.expensetrack.ExpenseTrack.entity.Category;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface CategoryRepository
-        extends JpaRepository<Category, Long> {
+@Repository
+public interface CategoryRepository extends JpaRepository<Category, Long> {
 
-    List<Category> findAllByUserIdAndIsDeletedFalse(Long userId);
+    // Get all active categories
+    List<Category> findAllByIsDeletedFalseOrderByNameAsc();
 
-    Optional<Category> findByIdAndUserIdAndIsDeletedFalse(
-            Long id,
-            Long userId
-    );
+    // Check whether category exists by ID
+    boolean existsByIdAndIsDeletedFalse(Long id);
 
-    boolean existsByNameIgnoreCaseAndUserIdAndIsDeletedFalse(
+    // Find active category by ID
+    Optional<Category> findByIdAndIsDeletedFalse(Long id);
+
+    // Check duplicate category name
+    boolean existsByNameIgnoreCaseAndIsDeletedFalse(String name);
+
+    // Check duplicate name while excluding current category
+    boolean existsByNameIgnoreCaseAndIdNotAndIsDeletedFalse(
             String name,
-            Long userId
-    );
-
-    boolean existsByNameIgnoreCaseAndUserIdAndIdNotAndIsDeletedFalse(
-            String name,
-            Long userId,
             Long id
     );
 }
-

@@ -43,6 +43,9 @@ app:
   mail:
     from: ${APP_MAIL_FROM}
   name: ${APP_NAME:ExpenseTrack}
+  upload:
+    category-dir: ./images/category
+    category-url: ./images/category
 
 api:
   endpoints:
@@ -61,9 +64,6 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
-
-
-
 
 
 

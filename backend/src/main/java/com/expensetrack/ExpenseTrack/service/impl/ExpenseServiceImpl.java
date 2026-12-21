@@ -58,15 +58,11 @@ public class ExpenseServiceImpl implements ExpenseService {
                 );
     }
 
-    private Category getCategory(Long categoryId, Long userId) {
-
+    private Category getCategory(Long categoryId) {
         return categoryRepository
-                .findByIdAndUserIdAndIsDeletedFalse(categoryId, userId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Category not found or does not belong to you"
-                        )
-                );
+                .findByIdAndIsDeletedFalse(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Category not found"));
     }
 
     private void checkDuplicate(
@@ -116,7 +112,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 
         User user = getUser(userId);
 
-        Category category = getCategory( request.getCategoryId(), userId );
+        Category category = getCategory( request.getCategoryId() );
 
         checkDuplicate(request, userId, null);
 
@@ -230,7 +226,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         }
 
         if (categoryId != null) {
-            getCategory(categoryId, userId);
+            getCategory(categoryId);
         }
 
         // Allow only known sortable fields
@@ -342,7 +338,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         Expense expense = getExpenseEntity(expenseId, userId);
 
         Category category = getCategory(
-                request.getCategoryId(), userId
+                request.getCategoryId()
         );
 
         checkDuplicate(request, userId, expenseId);

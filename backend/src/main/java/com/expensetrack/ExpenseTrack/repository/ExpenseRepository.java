@@ -21,6 +21,8 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
     List<Expense> findByUserIdAndIsDeletedFalse(Long userId);
 
+    boolean existsByCategoryIdAndIsDeletedFalse(Long categoryId);
+
     Optional<Expense> findByIdAndUserIdAndIsDeletedFalse(
             Long id,
             Long userId

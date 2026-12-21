@@ -16,7 +16,6 @@ public class CategoryMapper {
 
         return Category.builder()
                 .name(request.getName().trim())
-                .user(user)
                 .build();
     }
 
@@ -32,6 +31,8 @@ public class CategoryMapper {
         return CategoryResponse.builder()
                 .id(category.getId())
                 .name(category.getName())
+                .imageName(category.getImageName())
+                .imageUrl(category.getImageUrl())
                 .build();
     }
 }
