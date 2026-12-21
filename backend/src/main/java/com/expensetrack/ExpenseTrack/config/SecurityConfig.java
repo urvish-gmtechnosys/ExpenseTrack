@@ -75,7 +75,11 @@ public class SecurityConfig {
                                 "/api/auth/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
-                                "/v3/api-docs/**"
+                                "/v3/api-docs/**",
+                                "/api/auth/forgot-password",
+                                "/api/auth/verify-reset-otp",
+                                "/api/auth/resend-reset-otp",
+                                "/api/auth/reset-password"
                         ).permitAll()
 
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

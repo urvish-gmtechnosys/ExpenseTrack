@@ -45,4 +45,44 @@ public class AuthController {
 
     }
 
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ForgotPasswordResponse> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+
+        return ResponseEntity.ok(
+                authService.forgotPassword(request)
+        );
+    }
+
+
+    @PostMapping("/verify-reset-otp")
+    public ResponseEntity<VerifyResetOtpResponse> verifyResetOtp(
+            @Valid @RequestBody VerifyResetOtpRequest request) {
+
+        return ResponseEntity.ok(
+                authService.verifyResetOtp(request)
+        );
+    }
+
+
+    @PostMapping("/resend-reset-otp")
+    public ResponseEntity<ForgotPasswordResponse> resendResetOtp(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+
+        return ResponseEntity.ok(
+                authService.resendResetOtp(request)
+        );
+    }
+
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ForgotPasswordResponse> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request) {
+
+        return ResponseEntity.ok(
+                authService.resetPassword(request)
+        );
+    }
+
 }

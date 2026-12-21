@@ -1,14 +1,13 @@
 package com.expensetrack.ExpenseTrack.service.impl;
 
 import com.expensetrack.ExpenseTrack.dto.request.*;
-import com.expensetrack.ExpenseTrack.dto.response.AuthResponse;
-import com.expensetrack.ExpenseTrack.dto.response.LoginDetails;
-import com.expensetrack.ExpenseTrack.dto.response.UserResponse;
+import com.expensetrack.ExpenseTrack.dto.response.*;
 import com.expensetrack.ExpenseTrack.entity.*;
 import com.expensetrack.ExpenseTrack.enums.Role;
 import com.expensetrack.ExpenseTrack.exception.DuplicateResourceException;
 import com.expensetrack.ExpenseTrack.exception.InvalidCredentialsException;
 import com.expensetrack.ExpenseTrack.exception.ResourceNotFoundException;
+import com.expensetrack.ExpenseTrack.repository.PasswordResetOtpRepository;
 import com.expensetrack.ExpenseTrack.repository.UserRepository;
 import com.expensetrack.ExpenseTrack.security.JwtService;
 import com.expensetrack.ExpenseTrack.service.AuthService;
@@ -30,7 +29,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.Optional;
+
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -44,6 +50,249 @@ public class AuthServiceImpl implements AuthService {
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
     private final NotificationService notificationService;
+    private final PasswordResetOtpRepository passwordResetOtpRepository;
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    private static final int OTP_EXPIRY_SECONDS = 60;
+    private static final int MAX_OTP_ATTEMPTS = 5;
+    private static final int RESEND_COOLDOWN_SECONDS = 60;
+    private static final int RESET_TOKEN_EXPIRY_MINUTES = 5;
+
+    // Helper Methods
+    private String generateOtp() {
+
+        int number = secureRandom.nextInt(1_000_000);
+
+        return String.format("%06d", number);
+    }
+
+    private String generateResetToken() {
+
+        byte[] bytes = new byte[32];
+
+        secureRandom.nextBytes(bytes);
+
+        return Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(bytes);
+    }
+
+    private String hashToken(String token) {
+
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+            byte[] hash = digest.digest(
+                    token.getBytes(StandardCharsets.UTF_8)
+            );
+
+            return Base64.getEncoder().encodeToString(hash);
+
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 unavailable", ex);
+        }
+    }
+
+    // Requesting OTPs
+    public ForgotPasswordResponse forgotPassword(
+            ForgotPasswordRequest request) {
+
+        String email = request.getEmail()
+                .trim()
+                .toLowerCase();
+
+        Optional<User> optionalUser =
+                userRepository.findByEmailIgnoreCaseAndIsDeletedFalse(email);
+
+        if (optionalUser.isEmpty()) {
+            return new ForgotPasswordResponse(
+                    "If the account exists, an OTP will be sent."
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        PasswordResetOtp resetOtp =
+                passwordResetOtpRepository.findByEmailForUpdate(email)
+                        .orElseGet(PasswordResetOtp::new);
+
+        // Prevent frequent OTP requests
+        if (resetOtp.getId() != null &&
+                resetOtp.getLastSentAt() != null &&
+                resetOtp.getLastSentAt().plusSeconds(
+                        RESEND_COOLDOWN_SECONDS
+                ).isAfter(now)) {
+
+            return new ForgotPasswordResponse(
+                    "Please wait before requesting another OTP."
+            );
+        }
+
+        String otp = generateOtp();
+
+        resetOtp.setEmail(email);
+        resetOtp.setOtpHash(passwordEncoder.encode(otp));
+        resetOtp.setExpiresAt(now.plusSeconds(OTP_EXPIRY_SECONDS));
+        resetOtp.setLastSentAt(now);
+        resetOtp.setAttempts(0);
+        resetOtp.setVerified(false);
+        resetOtp.setResetTokenHash(null);
+        resetOtp.setResetTokenExpiresAt(null);
+        resetOtp.setConsumed(false);
+
+        passwordResetOtpRepository.save(resetOtp);
+
+        notificationService.sendPasswordResetOtpAsync(email, otp);
+
+        return new ForgotPasswordResponse(
+                "If the account exists, an OTP will be sent."
+        );
+    }
+
+
+    // Verify OTP
+    public VerifyResetOtpResponse verifyResetOtp(
+            VerifyResetOtpRequest request) {
+
+        String email = request.getEmail()
+                .trim()
+                .toLowerCase();
+
+        PasswordResetOtp resetOtp =
+                passwordResetOtpRepository.findByEmailForUpdate(email)
+                        .orElse(null);
+
+        if (resetOtp == null ||
+                resetOtp.isConsumed() ||
+                resetOtp.isVerified()) {
+
+            return new VerifyResetOtpResponse(
+                    false, null, "Invalid or expired OTP."
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        if (!resetOtp.getExpiresAt().isAfter(now)) {
+
+            return new VerifyResetOtpResponse(
+                    false, null, "OTP has expired. Please request a new OTP."
+            );
+        }
+
+        if (resetOtp.getAttempts() >= MAX_OTP_ATTEMPTS) {
+
+            return new VerifyResetOtpResponse(
+                    false, null, "Maximum OTP attempts exceeded."
+            );
+        }
+
+        if (!passwordEncoder.matches(
+                request.getOtp(),
+                resetOtp.getOtpHash()
+        )) {
+
+            resetOtp.setAttempts(resetOtp.getAttempts() + 1);
+
+            passwordResetOtpRepository.saveAndFlush(resetOtp);
+
+            return new VerifyResetOtpResponse(
+                    false,
+                    null,
+                    "Invalid OTP."
+            );
+        }
+
+        String resetToken = generateResetToken();
+
+        resetOtp.setVerified(true);
+        resetOtp.setResetTokenHash(hashToken(resetToken));
+        resetOtp.setResetTokenExpiresAt(
+                now.plusMinutes(RESET_TOKEN_EXPIRY_MINUTES)
+        );
+
+        passwordResetOtpRepository.save(resetOtp);
+
+        return new VerifyResetOtpResponse(
+                true,
+                resetToken,
+                "OTP verified successfully."
+        );
+    }
+
+    // Resend OTP
+    public ForgotPasswordResponse resendResetOtp(
+            ForgotPasswordRequest request) {
+
+        return forgotPassword(request);
+    }
+
+    // Reset Password
+    public ForgotPasswordResponse resetPassword(
+            ResetPasswordRequest request) {
+
+        String email = request.getEmail()
+                .trim()
+                .toLowerCase();
+
+        PasswordResetOtp resetOtp =
+                passwordResetOtpRepository.findByEmailForUpdate(email)
+                        .orElseThrow(() ->
+                                new InvalidCredentialsException(
+                                        "Invalid or expired reset session"
+                                )
+                        );
+
+        LocalDateTime now = LocalDateTime.now();
+
+        if (!resetOtp.isVerified() ||
+                resetOtp.isConsumed() ||
+                resetOtp.getResetTokenHash() == null ||
+                resetOtp.getResetTokenExpiresAt() == null ||
+                !resetOtp.getResetTokenExpiresAt().isAfter(now) ||
+                !MessageDigest.isEqual(
+                        resetOtp.getResetTokenHash()
+                                .getBytes(StandardCharsets.UTF_8),
+                        hashToken(request.getResetToken())
+                                .getBytes(StandardCharsets.UTF_8)
+                )) {
+
+            throw new InvalidCredentialsException(
+                    "Invalid or expired reset session"
+            );
+        }
+
+        User user = userRepository
+                .findByEmailIgnoreCaseAndIsDeletedFalse(email)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found")
+                );
+
+        user.setPassword(
+                passwordEncoder.encode(request.getNewPassword())
+        );
+
+        userRepository.save(user);
+
+        // Invalidate the reset session
+        resetOtp.setConsumed(true);
+        resetOtp.setVerified(false);
+        resetOtp.setResetTokenHash(null);
+        resetOtp.setResetTokenExpiresAt(null);
+        // resetOtp.setOtpHash(null);
+
+        passwordResetOtpRepository.save(resetOtp);
+
+        notificationService.sendPasswordChangedAsync(user);
+
+        log.info("[AUTH][PASSWORD-RESET] Password reset successful for {}",
+                email);
+
+        return new ForgotPasswordResponse(
+                "Password reset successful."
+        );
+    }
+
 
     @Override
     public AuthResponse register(RegisterRequest request) {

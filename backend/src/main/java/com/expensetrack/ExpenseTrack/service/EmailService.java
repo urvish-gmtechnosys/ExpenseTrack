@@ -1,11 +1,13 @@
 package com.expensetrack.ExpenseTrack.service;
 
 import com.expensetrack.ExpenseTrack.dto.response.LoginDetails;
+import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailAuthenticationException;
+import org.springframework.mail.MailException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -23,6 +25,9 @@ public class EmailService {
 
     @Value("${app.name}")
     private String appName;
+
+    @Value("${spring.mail.username}")
+    private String senderEmail;
 
     public void sendWelcomeEmail(String toEmail, String fullName) {
         log.info("[MAIL][WELCOME][START] to={} fullNamePresent={}",
@@ -315,5 +320,100 @@ public class EmailService {
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;")
                 .replace("'", "&#39;");
+    }
+
+    public void sendPasswordChangedEmail(
+            String email,
+            String fullName
+    ) {
+
+        // Use your existing email template / JavaMailSender.
+
+        String subject = "Your ExpenseTrack password has been changed";
+
+        String body = """
+            Hello %s,
+
+            Your ExpenseTrack account password has been
+            successfully changed.
+
+            If you did not make this change, please contact
+            our support team immediately.
+
+            Regards,
+            ExpenseTrack Team
+            """.formatted(fullName);
+
+            sendEmail("Password Changed",email, subject, body);
+    }
+
+    public void sendPasswordResetOtp(String email, String otp) {
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper =
+                    new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setFrom(senderEmail);
+            helper.setTo(email);
+            helper.setSubject("Password Reset OTP - ExpenseTrack");
+
+            String emailBody = """
+                    <!DOCTYPE html>
+                    <html>
+                    <body style="font-family: Arial, sans-serif; color: #333;">
+                        <div style="max-width: 550px; margin: auto; padding: 25px;
+                                    border: 1px solid #e5e7eb; border-radius: 10px;">
+
+                            <h2 style="color: #2563eb;">ExpenseTrack</h2>
+
+                            <h3>Password Reset Request</h3>
+
+                            <p>Hello,</p>
+
+                            <p>
+                                We received a request to reset your ExpenseTrack
+                                account password.
+                            </p>
+
+                            <p>Your One-Time Password (OTP) is:</p>
+
+                            <div style="background: #f3f4f6; padding: 18px;
+                                        text-align: center; border-radius: 8px;
+                                        font-size: 28px; font-weight: bold;
+                                        letter-spacing: 8px; color: #2563eb;">
+                                %s
+                            </div>
+
+                            <p>
+                                This OTP is valid for <strong>60 seconds</strong>.
+                            </p>
+
+                            <p>
+                                Do not share this OTP with anyone.
+                                ExpenseTrack support will never ask you for it.
+                            </p>
+
+                            <p>
+                                If you did not request a password reset,
+                                you can safely ignore this email.
+                            </p>
+
+                            <p>Regards,<br><strong>ExpenseTrack Team</strong></p>
+                        </div>
+                    </body>
+                    </html>
+                    """.formatted(otp);
+
+            helper.setText(emailBody, true);
+
+            mailSender.send(message);
+
+            log.info("Password reset OTP email sent successfully to {}", email);
+
+        } catch (MessagingException | MailException ex) {
+            log.error("Failed to send password reset OTP email to {}", email, ex);
+            throw new RuntimeException("Unable to send password reset OTP email.");
+        }
     }
 }

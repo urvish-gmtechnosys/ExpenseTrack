@@ -49,8 +49,11 @@ class UserServiceImplTest {
 
     @Test
     void getAllUsers_blankEmailIsSearchedAsNull() {
+
         PageRequest pageable = PageRequest.of(0, 10);
+
         User user = sampleUser(2L, Role.USER);
+
         UserResponse mapped = UserResponse.builder().id(2L).email("user@mail.com").role("USER").build();
         when(userRepository.searchActiveUsers(isNull(), eq(Role.USER), eq(pageable)))
                 .thenReturn(new PageImpl<>(List.of(user)));

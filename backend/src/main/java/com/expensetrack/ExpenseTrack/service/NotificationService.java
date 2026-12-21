@@ -59,4 +59,48 @@ public class NotificationService {
                     user.getEmail(), ex);
         }
     }
+
+    @Async
+    public void sendPasswordResetOtpAsync(
+            String email,
+            String otp
+    ) {
+        try {
+            emailService.sendPasswordResetOtp(email, otp);
+
+            log.info("[MAIL][PASSWORD-RESET] OTP email sent to {}", email);
+
+        } catch (Exception ex) {
+            log.error(
+                    "[MAIL][PASSWORD-RESET] Failed to send OTP email to {}",
+                    email,
+                    ex
+            );
+        }
+    }
+
+    @Async
+    public void sendPasswordChangedAsync(User user) {
+
+        try {
+
+            emailService.sendPasswordChangedEmail(
+                    user.getEmail(),
+                    user.getFullName()
+            );
+
+            log.info(
+                    "[MAIL][PASSWORD-RESET] Confirmation email sent to {}",
+                    user.getEmail()
+            );
+
+        } catch (Exception ex) {
+
+            log.error(
+                    "[MAIL][PASSWORD-RESET] Confirmation email failed for {}",
+                    user.getEmail(),
+                    ex
+            );
+        }
+    }
 }

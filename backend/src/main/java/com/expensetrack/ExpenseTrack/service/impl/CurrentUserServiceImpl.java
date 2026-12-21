@@ -16,7 +16,7 @@ public class CurrentUserServiceImpl {
 
     private final UserRepository userRepository;
 
-    public Long getCurrentUserId() {
+    public Long getCurrentUserId(){
 
         Authentication authentication = SecurityContextHolder
                 .getContext()
