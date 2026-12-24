@@ -9,17 +9,11 @@ import com.expensetrack.ExpenseTrack.exception.ResourceNotFoundException;
 import com.expensetrack.ExpenseTrack.mapper.UserMapper;
 import com.expensetrack.ExpenseTrack.repository.UserRepository;
 import com.expensetrack.ExpenseTrack.service.UserService;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 @Slf4j
 @Service
@@ -32,8 +26,6 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public Page<UserResponse> getAllUsers(String email, Role role ,Pageable pageable) {
-
-//        System.out.println(email +" === " + role);
 
         Page<User> users = userRepository.searchActiveUsers(
                 email == null || email.isBlank() ? null : email.trim(),
@@ -50,7 +42,6 @@ public class UserServiceImpl implements UserService {
         try {
             UserStatResponse result = userRepository.getUserStatistics();
 
-//            System.out.println(result.getNormalUsers() + "  - " );
 
             if (result == null) {
                 throw new RuntimeException("Unable to retrieve user statistics");

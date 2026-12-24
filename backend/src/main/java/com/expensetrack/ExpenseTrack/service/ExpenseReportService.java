@@ -34,10 +34,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -63,12 +63,12 @@ public class ExpenseReportService {
         switch (request.getPeriod()) {
 
             case TODAY -> {
-                startDate = LocalDate.now();
-                endDate = LocalDate.now();
+                startDate = LocalDate.now(ZoneId.systemDefault());
+                endDate = LocalDate.now(ZoneId.systemDefault());
             }
 
             case THIS_MONTH -> {
-                YearMonth currentMonth = YearMonth.now();
+                YearMonth currentMonth = YearMonth.now(ZoneId.systemDefault());
 
                 startDate = currentMonth.atDay(1);
                 endDate = currentMonth.atEndOfMonth();
@@ -142,7 +142,7 @@ public class ExpenseReportService {
         ExpenseReportResponse reportResponse =
                 new ExpenseReportResponse(
                         "Expense Report",
-                        LocalDateTime.now(),
+                        LocalDateTime.now(ZoneId.systemDefault()),
                         request.getPeriod().name(),
                         summary,
                         items
@@ -169,11 +169,23 @@ public class ExpenseReportService {
 
     private void validateRequest(ExpenseReportRequest request) {
 
+        validateRequestNotNull(request);
+        validateRequiredFields(request);
+        validatePeriod(request);
+        validateAmountRange(request);
+        validateCategoryIds(request);
+    }
+
+    private void validateRequestNotNull(ExpenseReportRequest request) {
+
         if (request == null) {
             throw new IllegalArgumentException(
                     "Report request is required"
             );
         }
+    }
+
+    private void validateRequiredFields(ExpenseReportRequest request) {
 
         if (request.getPeriod() == null) {
             throw new IllegalArgumentException(
@@ -186,53 +198,80 @@ public class ExpenseReportService {
                     "Report format is required"
             );
         }
+    }
 
-        if (request.getPeriod() == ReportPeriod.CUSTOM_RANGE) {
+    private void validatePeriod(ExpenseReportRequest request) {
 
-            if (request.getFromDate() == null
-                    || request.getToDate() == null) {
+        ReportPeriod period = request.getPeriod();
 
-                throw new IllegalArgumentException(
-                        "Both From Date and To Date are required"
-                );
-            }
-
-            if (!request.getToDate().isAfter(request.getFromDate())) {
-
-                throw new IllegalArgumentException(
-                        "To Date must be greater than From Date"
-                );
-            }
+        if (period == ReportPeriod.CUSTOM_RANGE) {
+            validateCustomDateRange(request);
+            return;
         }
 
-        if (request.getPeriod() == ReportPeriod.SELECTED_MONTHS) {
+        if (period == ReportPeriod.SELECTED_MONTHS) {
+            validateSelectedMonths(request);
+        }
+    }
 
-            if (request.getSelectedMonths() == null
-                    || request.getSelectedMonths().isEmpty()) {
+    private void validateCustomDateRange(ExpenseReportRequest request) {
 
-                throw new IllegalArgumentException(
-                        "Please select at least one month"
-                );
-            }
+        if (request.getFromDate() == null ||
+                request.getToDate() == null) {
 
-            // Validate all selected months
-            request.getSelectedMonths().forEach(YearMonth::parse);
+            throw new IllegalArgumentException(
+                    "Both From Date and To Date are required"
+            );
         }
 
-        if (request.getMinAmount() != null
-                && request.getMaxAmount() != null
-                && request.getMinAmount()
-                .compareTo(request.getMaxAmount()) > 0) {
+        if (!request.getToDate().isAfter(request.getFromDate())) {
+
+            throw new IllegalArgumentException(
+                    "To Date must be greater than From Date"
+            );
+        }
+    }
+
+    private void validateSelectedMonths(ExpenseReportRequest request) {
+
+        if (request.getSelectedMonths() == null ||
+                request.getSelectedMonths().isEmpty()) {
+
+            throw new IllegalArgumentException(
+                    "Please select at least one month"
+            );
+        }
+
+        // Validate all selected month formats
+        request.getSelectedMonths().forEach(YearMonth::parse);
+    }
+
+    private void validateAmountRange(ExpenseReportRequest request) {
+
+        if (request.getMinAmount() == null ||
+                request.getMaxAmount() == null) {
+            return;
+        }
+
+        if (request.getMinAmount().compareTo(request.getMaxAmount()) > 0) {
 
             throw new IllegalArgumentException(
                     "Minimum amount cannot exceed maximum amount"
             );
         }
+    }
 
-        if (request.getCategoryIds() != null
-                && request.getCategoryIds().stream()
-                .anyMatch(id -> id == null || id <= 0)) {
+    private void validateCategoryIds(ExpenseReportRequest request) {
 
+        if (request.getCategoryIds() == null) {
+            return;
+        }
+
+        boolean hasInvalidCategory = request.getCategoryIds()
+                .stream()
+                .anyMatch(id -> id == null || id <= 0);
+
+        if (hasInvalidCategory) {
             throw new IllegalArgumentException(
                     "Invalid category selection"
             );
@@ -466,7 +505,7 @@ public class ExpenseReportService {
     private String createFilename(String extension) {
 
         return "Expense_Report_"
-                + LocalDateTime.now().format(
+                + LocalDateTime.now(ZoneId.systemDefault()).format(
                 DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
         )
                 + "."

@@ -110,6 +110,34 @@ public class GlobalExceptionHandler {
                 ));
     }
 
+    @ExceptionHandler(UserNotAuthenticatedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleNonAuthenticatedUser(
+            UserNotAuthenticatedException ex) {
+
+        log.warn("Unauthorized User");
+
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ApiResponse<>(
+                        false,
+                        ex.getMessage(),
+                        null
+                ));
+    }
+
+    @ExceptionHandler(GetExpensesValidationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleGetExpensesValidation(
+            GetExpensesValidationException ex) {
+
+//        log.warn("Unauthorized User");
+
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ApiResponse<>(
+                        false,
+                        ex.getMessage(),
+                        null
+                ));
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ApiResponse<Void>> handleAuthenticationException(
             AuthenticationException ex) {
@@ -125,9 +153,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<?> handleBadRequest(
-            IllegalArgumentException exception
-    ) {
+    public ResponseEntity<Object> handleBadRequest(IllegalArgumentException exception) {
 
         return ResponseEntity
                 .badRequest()
@@ -137,21 +163,21 @@ public class GlobalExceptionHandler {
                 ));
     }
 
-//    @ExceptionHandler(Exception.class)
-//    public ResponseEntity<ApiResponse<Void>> handleUnexpectedException(
-//            Exception ex) {
-//
-//        log.error(
-//                "Unexpected application exception: {} - {}",
-//                ex.getClass().getSimpleName(),
-//                ex.getMessage()
-//        );
-//
-//        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-//                .body(new ApiResponse<>(
-//                        false,
-//                        "Something went wrong",
-//                        null
-//                ));
-//    }
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnexpectedException(
+            Exception ex) {
+
+        log.error(
+                "Unexpected application exception: {} - {}",
+                ex.getClass().getSimpleName(),
+                ex.getMessage()
+        );
+
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(new ApiResponse<>(
+                        false,
+                        "Something went wrong",
+                        null
+                ));
+    }
 }

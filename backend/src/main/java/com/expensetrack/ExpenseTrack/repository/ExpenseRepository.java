@@ -16,12 +16,7 @@ import java.util.Optional;
 
 @Repository
 public interface ExpenseRepository extends JpaRepository<Expense, Long> {
-
-    Page<Expense> findAllByIsDeletedFalse(Pageable pageable);
-
-    List<Expense> findByUserIdAndIsDeletedFalse(Long userId);
-
-    boolean existsByCategoryIdAndIsDeletedFalse(Long categoryId);
+ boolean existsByCategoryIdAndIsDeletedFalse(Long categoryId);
 
     Optional<Expense> findByIdAndUserIdAndIsDeletedFalse(
             Long id,
@@ -154,7 +149,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
           OR e.expenseDate <= :toDate
       )
     """)
+
 Page<Expense> findFilteredExpenses(
+
         @Param("userId") Long userId,
 
         @Param("applySearch") boolean applySearch,

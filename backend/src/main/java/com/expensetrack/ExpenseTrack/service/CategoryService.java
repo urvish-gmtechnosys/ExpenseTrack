@@ -1,6 +1,5 @@
 package com.expensetrack.ExpenseTrack.service;
 
-import com.expensetrack.ExpenseTrack.dto.request.CategoryRequest;
 import com.expensetrack.ExpenseTrack.dto.response.CategoryResponse;
 import org.springframework.web.multipart.MultipartFile;
 

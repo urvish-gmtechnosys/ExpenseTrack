@@ -36,11 +36,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Unit tests for {@link AuthServiceImpl}.
- * Repositories and Spring Security beans are mocked so these tests
- * only check registration, login, and current-user rules.
- */
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
 

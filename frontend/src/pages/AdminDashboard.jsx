@@ -2076,9 +2076,9 @@ const AdminDashboard = () => {
 
             {/* ================= EDIT USER MODAL ================= */}
             {selectedUser && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+                <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
                     <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
-                        <div className="flex items-center justify-between border-b p-5">
+                        <div className="flex items-center justify-between p-5">
                             <h2 className="text-lg font-bold">Update User</h2>
                             <button onClick={() => setSelectedUser(null)}>
                                 <X size={20} />
@@ -2107,7 +2107,7 @@ const AdminDashboard = () => {
                                     onChange={handleUserChange}
                                     required
                                     maxLength={100}
-                                    className="w-full rounded-lg border p-3 outline-none focus:border-indigo-500"
+                                    className="w-full rounded-lg p-3 border outline-none focus:border-black-500"
                                 />
                             </div>
 
@@ -2137,11 +2137,11 @@ const AdminDashboard = () => {
                                 </select>
                             </div>
 
-                            <div className="flex justify-end gap-3 border-t pt-4">
+                            <div className="flex justify-end gap-3 pt-4">
                                 <button
                                     type="button"
                                     onClick={() => setSelectedUser(null)}
-                                    className="rounded-lg border px-5 py-2.5"
+                                    className="rounded-lg px-5 py-2.5"
                                 >
                                     Cancel
                                 </button>
