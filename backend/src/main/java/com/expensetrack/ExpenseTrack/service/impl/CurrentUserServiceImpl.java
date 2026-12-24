@@ -1,6 +1,7 @@
 package com.expensetrack.ExpenseTrack.service.impl;
 
 import com.expensetrack.ExpenseTrack.entity.User;
+import com.expensetrack.ExpenseTrack.exception.UserNotAuthenticatedException;
 import com.expensetrack.ExpenseTrack.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -25,7 +26,7 @@ public class CurrentUserServiceImpl {
         if (authentication == null ||
                 !authentication.isAuthenticated() ||
                 authentication instanceof AnonymousAuthenticationToken) {
-            throw new RuntimeException("User is not authenticated");
+            throw new UserNotAuthenticatedException("User is not authenticated");
         }
 
         String email = authentication.getName();

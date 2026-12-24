@@ -1019,8 +1019,7 @@ const Dashboard = () => {
 
                 {/* Sidebar */}
                 <aside
-                    className={`${mobileMenu
-                        ? "fixed inset-0 top-[57px] z-20 block"
+                    className={`${mobileMenu ? "fixed inset-0 top-14.25 z-20 block"
                         : "hidden"
                         } w-64 shrink-0 border-r border-slate-200 bg-white p-5 lg:sticky lg:top-0 lg:block lg:h-screen`}
                 >

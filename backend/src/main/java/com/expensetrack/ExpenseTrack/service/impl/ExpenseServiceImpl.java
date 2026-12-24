@@ -132,67 +132,114 @@ public class ExpenseServiceImpl implements ExpenseService {
 
     }
 
-//    @Override
-//    public Page<ExpenseResponse> getExpenses(
-//            Long userId,
-//            String search,
-//            Long categoryId,
-//            LocalDate from,
-//            LocalDate to,
-//            int page,
-//            int size,
-//            String sortBy,
-//            String direction
-//    ) {
-////        Long userId = currentUserService.getCurrentUserId();
-//
-//        // Normalize search input
-//        String keyword = (search == null || search.isBlank())
-//                ? null
-//                : search.trim();
-//
-//        // Validate pagination
-//        int pageSize = Math.min(Math.max(size, 1), 100);
-//        int pageNumber = Math.max(page, 0);
-//
-//        // Allow only supported sorting fields
-//        Set<String> allowedSortFields = Set.of(
-//                "expenseDate",
-//                "title",
-//                "amount",
-//                "createdAt"
-//        );
-//
-//        String sortField = allowedSortFields.contains(sortBy)
-//                ? sortBy
-//                : "expenseDate";
-//
-//        Sort.Direction sortDirection =
-//                "asc".equalsIgnoreCase(direction)
-//                        ? Sort.Direction.ASC
-//                        : Sort.Direction.DESC;
-//
-//        Pageable pageable = PageRequest.of(
-//                pageNumber,
-//                pageSize,
-//                Sort.by(sortDirection, sortField).and(
-//                        Sort.by(Sort.Direction.DESC, "id")
-//                )
-//        );
-//
-//        return expenseRepository.searchExpenses(
-//                userId,
-//                keyword,
-//                categoryId,
-//                from,
-//                to,
-//                pageable
-//        ).map(ExpenseMapper::toResponse);
-//    }
+    // Helper Methods
+
+    private void validatePagination(int page, int size) {
+
+        if (page < 0) {
+            throw new GetExpensesValidationException(
+                    "Page number cannot be negative"
+            );
+        }
+
+        if (size < 1 || size > 100) {
+            throw new GetExpensesValidationException(
+                    "Page size must be between 1 and 100"
+            );
+        }
+    }
 
 
+    private void validateDateRange(
+            LocalDate fromDate,
+            LocalDate toDate) {
 
-    @Override
+        if (fromDate == null || toDate == null) {
+            return;
+        }
+
+        if (fromDate.isAfter(toDate)) {
+            throw new GetExpensesValidationException(
+                    "From date cannot be after to date"
+            );
+        }
+    }
+
+
+    private void validateCategory(Long categoryId) {
+
+        if (categoryId == null) {
+            return;
+        }
+
+        getCategory(categoryId);
+    }
+
+
+    private Sort getExpenseSort(String sortBy, String direction) {
+
+        List<String> allowedSortFields = List.of(
+                "id",
+                "title",
+                "amount",
+                "expenseDate",
+                "createdAt"
+        );
+
+        if (sortBy == null || !allowedSortFields.contains(sortBy)) {
+            throw new GetExpensesValidationException(
+                    "Invalid sort field"
+            );
+        }
+
+        if (direction == null) {
+            throw new GetExpensesValidationException(
+                    "Direction must be asc or desc"
+            );
+        }
+
+        if ("asc".equalsIgnoreCase(direction)) {
+            return Sort.by(sortBy).ascending();
+        }
+
+        if ("desc".equalsIgnoreCase(direction)) {
+            return Sort.by(sortBy).descending();
+        }
+
+        throw new GetExpensesValidationException(
+                "Direction must be asc or desc"
+        );
+    }
+
+
+    private String normalizeSearch(String search) {
+
+        if (search == null || search.isBlank()) {
+            return "";
+        }
+
+        return search.trim();
+    }
+
+
+    private Long getSafeCategoryId(Long categoryId) {
+
+        if (categoryId == null) {
+            return -1L;
+        }
+
+        return categoryId;
+    }
+
+    private LocalDate getSafeDate(LocalDate date) {
+
+        if (date == null) {
+            return LocalDate.of(2000, 1, 1);
+        }
+
+        return date;
+    }
+
     @Transactional(readOnly = true)
     public Page<ExpenseResponse> getExpenses(
             Long userId,
@@ -205,115 +252,46 @@ public class ExpenseServiceImpl implements ExpenseService {
             String sortBy,
             String direction) {
 
+        // Validate user
         getUser(userId);
 
-        if (page < 0) {
-            throw new RuntimeException(
-                    "Page number cannot be negative"
-            );
-        }
+        // Validate request parameters
+        validatePagination(page, size);
+        validateDateRange(fromDate, toDate);
+        validateCategory(categoryId);
 
-        if (size < 1 || size > 100) {
-            throw new RuntimeException(
-                    "Page size must be between 1 and 100"
-            );
-        }
-
-        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
-            throw new RuntimeException(
-                    "From date cannot be after to date"
-            );
-        }
-
-        if (categoryId != null) {
-            getCategory(categoryId);
-        }
-
-        // Allow only known sortable fields
-        List<String> allowedSortFields =
-                List.of("id", "title", "amount", "expenseDate", "createdAt");
-
-        if (!allowedSortFields.contains(sortBy)) {
-            throw new RuntimeException("Invalid sort field");
-        }
-
-        Sort sort = direction.equalsIgnoreCase("asc")
-                ? Sort.by(sortBy).ascending()
-                : direction.equalsIgnoreCase("desc")
-                ? Sort.by(sortBy).descending()
-                : null;
-
-        if (sort == null) {
-            throw new RuntimeException(
-                    "Direction must be asc or desc"
-            );
-        }
-
-        String keyword = (search == null || search.isBlank())
-                ? null
-                : search.trim();
-
+        // Prepare sorting and pagination
+        Sort sort = getExpenseSort(sortBy, direction);
         Pageable pageable = PageRequest.of(page, size, sort);
 
+        // Prepare search criteria
+        boolean applySearch = search != null && !search.isBlank();
+        String safeSearch = normalizeSearch(search);
 
-        // Validate date range
-        if (fromDate != null && toDate != null
-                && !toDate.isAfter(fromDate)) {
-            throw new IllegalArgumentException(
-                    "To date must be greater than From date"
-            );
-        }
-
-        // Search defaults
-        boolean applySearch =
-                search != null && !search.trim().isEmpty();
-
-        String safeSearch =
-                applySearch ? search.trim() : "";
-
-        // Category defaults
+        // Prepare category criteria
         boolean applyCategory = categoryId != null;
+        Long safeCategoryId = getSafeCategoryId(categoryId);
 
-        Long safeCategoryId =
-                applyCategory ? categoryId : -1L;
-
-        // From date defaults
+        // Prepare date criteria
         boolean applyFromDate = fromDate != null;
+        LocalDate safeFromDate = getSafeDate(fromDate);
 
-        LocalDate safeFromDate =
-                applyFromDate ? fromDate : LocalDate.of(2000, 1, 1);
-
-        // To date defaults
         boolean applyToDate = toDate != null;
-
-        LocalDate safeToDate =
-                applyToDate ? toDate : LocalDate.of(2000, 1, 1);
+        LocalDate safeToDate = getSafeDate(toDate);
 
         return expenseRepository.findFilteredExpenses(
                 userId,
-
                 applySearch,
                 safeSearch,
-
                 applyCategory,
                 safeCategoryId,
-
                 applyFromDate,
                 safeFromDate,
-
                 applyToDate,
                 safeToDate,
-
                 pageable
         ).map(ExpenseMapper::toResponse);
-
-
     }
-
-
-
-
-
 
     @Override
     @Transactional(readOnly = true)
@@ -363,8 +341,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 
         getUser(userId);
 
-        Expense expense = expenseRepository
-                .findByIdAndUserIdAndIsDeletedFalse(expenseId, userId)
+        Expense expense = expenseRepository.findByIdAndUserIdAndIsDeletedFalse(expenseId, userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Expense not found"));
 

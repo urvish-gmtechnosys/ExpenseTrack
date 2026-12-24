@@ -4,18 +4,14 @@ package com.expensetrack.ExpenseTrack.repository;
 import com.expensetrack.ExpenseTrack.dto.response.UserStatResponse;
 import com.expensetrack.ExpenseTrack.entity.User;
 import com.expensetrack.ExpenseTrack.enums.Role;
-import com.expensetrack.ExpenseTrack.service.specification.UserSpecification;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -30,14 +26,7 @@ public interface UserRepository extends JpaRepository<User, Long> ,
 
     Optional<User> findByIdAndIsDeletedFalse(Long id);
 
-//    List<User> findAllByIsDeletedFalse();
-
     Page<User> findByIsDeletedFalseAndEmailContainingIgnoreCase(
-            String email,
-            Pageable pageable
-    );
-
-    Page<User> findByEmailContainingIgnoreCase(
             String email,
             Pageable pageable
     );
@@ -56,6 +45,7 @@ public interface UserRepository extends JpaRepository<User, Long> ,
           OR u.role = :role
       )
     """)
+
     Page<User> searchActiveUsers(
             @Param("email") String email,
             @Param("role") Role role,

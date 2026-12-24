@@ -34,6 +34,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Base64;
 import java.util.Optional;
 
@@ -110,7 +111,7 @@ public class AuthServiceImpl implements AuthService {
             );
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
 
         PasswordResetOtp resetOtp =
                 passwordResetOtpRepository.findByEmailForUpdate(email)
@@ -171,7 +172,7 @@ public class AuthServiceImpl implements AuthService {
             );
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
 
         if (!resetOtp.getExpiresAt().isAfter(now)) {
 
@@ -243,7 +244,7 @@ public class AuthServiceImpl implements AuthService {
                                 )
                         );
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
 
         if (!resetOtp.isVerified() ||
                 resetOtp.isConsumed() ||
@@ -279,7 +280,6 @@ public class AuthServiceImpl implements AuthService {
         resetOtp.setVerified(false);
         resetOtp.setResetTokenHash(null);
         resetOtp.setResetTokenExpiresAt(null);
-        // resetOtp.setOtpHash(null);
 
         passwordResetOtpRepository.save(resetOtp);
 
@@ -311,7 +311,7 @@ public class AuthServiceImpl implements AuthService {
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(Role.USER);
-        user.setCreatedAt(LocalDateTime.now());
+        user.setCreatedAt(LocalDateTime.now(ZoneId.systemDefault()));
 
         User savedUser = userRepository.save(user);
         log.info("[MAIL][REGISTER] User saved id={} email={}. Starting welcome email.",

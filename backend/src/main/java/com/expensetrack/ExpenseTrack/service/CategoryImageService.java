@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Set;
 import java.util.UUID;
@@ -27,7 +28,7 @@ public class CategoryImageService {
     private static final Set<String> ALLOWED_TYPES =
             Set.of("image/jpeg", "image/png", "image/webp");
 
-    private static final long MAX_FILE_SIZE = 5 * 1024 * 1024;
+    private static final long MAX_FILE_SIZE = ( 5 * (1024 * 1024));
 
     public String saveImage(MultipartFile file, Long adminId) {
 
@@ -58,7 +59,7 @@ public class CategoryImageService {
             );
         };
 
-        String timestamp = LocalDateTime.now()
+        String timestamp = LocalDateTime.now(ZoneId.systemDefault())
                 .format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
 
         String filename = timestamp

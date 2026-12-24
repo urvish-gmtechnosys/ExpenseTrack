@@ -2,7 +2,6 @@ package com.expensetrack.ExpenseTrack.service;
 
 import com.expensetrack.ExpenseTrack.dto.response.UserReport;
 import com.expensetrack.ExpenseTrack.dto.response.UserReportDTO;
-import com.expensetrack.ExpenseTrack.dto.response.UserResponse;
 import com.expensetrack.ExpenseTrack.entity.User;
 import com.expensetrack.ExpenseTrack.enums.ReportFormat;
 import com.expensetrack.ExpenseTrack.enums.Role;
@@ -56,8 +55,6 @@ public class UserReportService {
             );
         }
 
-
-//        System.out.println(role + " == " + fromDate + " == " + toDate );
 
         // Fetch filtered users
         Specification<User> specification =
@@ -115,7 +112,7 @@ public class UserReportService {
 
         parameters.put(
                 "GENERATED_AT",
-                LocalDateTime.now().toString()
+                LocalDateTime.now(ZoneId.systemDefault()).toString()
         );
 
         parameters.put(
@@ -157,12 +154,10 @@ public class UserReportService {
 
         switch (format) {
 
-            case PDF -> {
-                JasperExportManager.exportReportToPdfStream(
-                        jasperPrint,
-                        output
-                );
-            }
+            case PDF -> JasperExportManager.exportReportToPdfStream(
+                    jasperPrint,
+                    output
+            );
 
             case CSV -> {
                 JRCsvExporter exporter = new JRCsvExporter();
@@ -178,21 +173,17 @@ public class UserReportService {
                 exporter.exportReport();
             }
 
-            case XML -> {
-                JasperExportManager.exportReportToXmlStream(
-                        jasperPrint,
-                        output
-                );
-            }
+            case XML -> JasperExportManager.exportReportToXmlStream(
+                    jasperPrint,
+                    output
+            );
         }
 
         return output.toByteArray();
     }
 
 
-    private byte[] exportUsersAsXml(
-            List<UserReportDTO> users
-    ) throws Exception {
+    private byte[] exportUsersAsXml( List<UserReportDTO> users ) throws Exception {
 
         XmlMapper xmlMapper = new XmlMapper();
 

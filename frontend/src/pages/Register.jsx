@@ -1,9 +1,9 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Wallet } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { AuthApiError } from "../utils/AuthApiError";
+import Mandatory from "../components/mandatory/Mandatory";
 
 const Register = () => {
     const navigate = useNavigate();
@@ -15,7 +15,7 @@ const Register = () => {
         password: "",
     });
 
-    // const [error, setErrors] = useState("");
+
     const [errors, setErrors] = useState([]);
 
     const [submitting, setSubmitting] = useState(false);
@@ -110,6 +110,7 @@ const Register = () => {
                     <div>
                         <label className="mb-2 block text-sm font-medium text-slate-700">
                             Full name
+                            <Mandatory />
                         </label>
 
                         <input
@@ -128,6 +129,8 @@ const Register = () => {
                     <div>
                         <label className="mb-2 block text-sm font-medium text-slate-700">
                             Email
+                            <Mandatory />
+
                         </label>
 
                         <input
@@ -144,6 +147,8 @@ const Register = () => {
                     <div>
                         <label className="mb-2 block text-sm font-medium text-slate-700">
                             Password
+                            <Mandatory />
+
                         </label>
 
                         <input
